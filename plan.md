@@ -1,6 +1,6 @@
 # Second Moon
 
-A native Android TV launcher with a glass dock over an animated desert. [Sandwalk](#sandwalk) is the planned shortcut map for frequently used apps.
+A native Android TV launcher with a glass dock over an animated desert. [Sandwalk](#sandwalk) is the planned shortcut map for frequently used apps. [Horizons](#horizons) will let users switch between themed spaces after v1.0.
 
 ## Release policy
 
@@ -18,6 +18,25 @@ Start each task from the latest `origin/muadib`. The repository root is the dire
 
 **Build and test** — Run `./scripts/build-android.sh` for a locally signed `dist/SecondMoon-dev.apk`. Use a separate emulator for dev builds because their signing key differs from the public key. Install with `adb install -r dist/SecondMoon-dev.apk` and start with `adb shell am start -n app.secondmoon.tv/.MainActivity`. Do not replace or commit signing material.
 
+### Where to start
+
+**Next up is v0.2.** Begin with the catalog and layout model in parallel. Agree on component identity, saved ordering and the difference between hidden and unavailable apps before wiring navigation. Add a single launch path that all surfaces can use for v0.3 access checks. The table below describes planned scope.
+
+| Milestone | Outcome |
+| --- | --- |
+| v0.1 | Native preview and remaining CI work |
+| v0.2 | App management, favorites, folders, search and sorting |
+| v0.3 | App PINs, layout protection and settings lock |
+| v0.4 | Glass controls, motion, themes and appearance |
+| v0.5 | Control Center and device shortcuts |
+| v0.6 | Default Home integration and recovery |
+| v0.7 | [Sandwalk](#sandwalk) shortcuts |
+| v0.8 | Backup, restore, localization and accessibility |
+| v0.9 | Performance, idle behavior and physical TV validation |
+| v1.0 | First public release |
+| v1.1 | [Horizons](#horizons) |
+| v1.2+ | Optional media integrations and advanced features |
+
 ### Independent work for agents
 
 | Area | Work to take | Acceptance test |
@@ -25,6 +44,10 @@ Start each task from the latest `origin/muadib`. The repository root is the dire
 | App catalog | Extend `AppCatalog.kt` with tested sorting, component identity, partial failures and package-specific cache invalidation. | Two equal labels resolve independently. Updating one app keeps unrelated artwork and focus. |
 | Layout state | Add a pure Kotlin model for ordered pins, hidden apps and saved choices. Keep Android storage separate. | Reorder, cancel, restore and interrupted package upgrades pass local tests. |
 | Remote navigation | Extract dock and grid from `MainActivity.kt` once the layout model is agreed. Cover short rows, Back and returning from another app. | Every action can be completed using only a D-pad. No lost focus for 0, 1, 5 or 40 apps. |
+| Privacy | Route every app launch through the same visibility and PIN checks. Protect edits separately. | No shortcut can skip a lock. Canceling a prompt never launches an app. |
+| Device integration | Probe settings and inputs individually. Test Home selection and a minimal recovery screen. | Unsupported actions stay hidden. The original launcher remains reachable. |
+| Backup and accessibility | Work from the versioned layout model. Test remote-only restore, translated menus and focus announcements. | A failed import leaves the existing layout intact. |
+| Horizons | After v1.0, migrate one layout into Home and add opt-in spaces. | Switching spaces preserves focus, privacy rules and the original layout. |
 | Sandwalk | Build the [Sandwalk](#sandwalk) state transitions and persisted map against the v0.2 layout model. Coordinate dock key handling with the navigation owner and drawing with the scene owner. | All 16 routes work with motion disabled. Held buttons, stale apps and cancellation never cause an unintended launch. |
 | Scene and glass | Improve `DesertScene.kt` and `Glass.kt`. Keep the original desert eclipse, drifting sand and translucent dock. | Motion stops offscreen and in reduced motion mode. Check focus against white, dark and missing banners on low-end hardware. |
 | Updates | Test `AppUpdater.kt` with two signed versions, a different key, unavailable network, damaged APK and denied installation. | Only a verified, newer build can reach Android’s installer. Launch stays usable offline. |
@@ -51,14 +74,14 @@ Keep the eclipse and the dune ridges visible above a low row of landscape banner
                                 ━━━━━━━━━
 ```
 
-The example shows Media focused. Use actual app labels and banners. Keep the dock within the TV safe area and reserve space for focus enlargement. Start with one permanent All apps control and up to five pins. Test that density from the couch before making it configurable.
+The example shows Media focused. Use actual app labels and banners. Keep the dock within the TV safe area and reserve space for focus enlargement. Keep All apps permanent. Default to five pins and allow changes to capacity and grid density.
 
 | Remote action | Expected result |
 | --- | --- |
 | Open Second Moon | On cold start, focus the first pin or open the grid if there are no pins. On resume, restore the last valid selection. |
 | Left / Right in dock | Move one tile, stopping at either end. |
-| Up from dock or top grid row | Focus Settings. Down returns to the tile you came from. |
-| Down from the dock | From v0.5, open Sandwalk when enabled. Down from Settings or inside the grid keeps its usual navigation behavior. |
+| Up from dock or top grid row | Focus Settings, then the Control Center entry from v0.5. Down returns to the tile you came from. |
+| Down from the dock | From v0.7, open Sandwalk when enabled. Down from Settings or inside the grid keeps its usual navigation behavior. |
 | OK on All apps | Expand the grid and restore its last selection. Keep Settings reachable above it. |
 | OK on an app | Launch once. Returning restores focus to that tile in the same row or grid position. |
 | Hold OK | Open app actions. Also offer Manage apps in Settings for remotes without reliable long press. |
@@ -68,15 +91,15 @@ If there are no pins, keep All apps usable. If the catalog is empty, offer Refre
 
 ## Sandwalk
 
-**Planned for v0.5, before the first public release.** From anywhere in the dock, press **Down** to turn the desert into a shortcut map. Two more D-pad presses open one of up to 16 apps. The same route always leads to the same app, even after the dock is reordered. The normal dock and grid remain fully usable without Sandwalk.
+**Planned for v0.7, before the first public release.** From anywhere in the dock, press **Down** to turn the desert into a shortcut map. Two more D-pad presses open one of up to 16 apps. The same route always leads to the same app, even after the dock is reordered. The normal dock and grid remain fully usable without Sandwalk.
 
-For example, assign **Right → Up** to Music. Press **Down** from the dock. Four paths appear around a small moon. Press **Right** to reveal the four destinations on that path. Press **Up** to open Music immediately. A faint trail follows the two choices. An experienced user can press the sequence without waiting for any animation.
+For example, assign **Right → Up** to Music. Press **Down** from the dock. Four paths appear around a small moon. Press **Right** to reveal the four destinations on that path. Press **Up** to open Music, with a PIN prompt if locked. A faint trail follows the two choices. An experienced user can press the sequence without waiting for any animation.
 
 | Current state | Input | Result |
 | --- | --- | --- |
 | Dock | Down, when enabled | Remember the focused tile and scroll position. Show four labeled paths with the assigned app names or icons. |
 | Map | One direction | Reveal that path’s four labeled slots around the moon, including empty slots. |
-| Path | One direction | Resolve the assigned component against the current catalog. Launch once if visible and available. Otherwise stay on the path and explain how to assign or repair it. |
+| Path | One direction | Resolve the assigned component against the current catalog. If visible and available, apply the shared app lock and launch once after authorization. Otherwise stay on the path and explain how to assign or repair it. |
 | Path / map | Back | Return to the map / close the map and restore dock focus. |
 | Map or path | OK | Open shortcut management. Back cancels editing without changing assignments. |
 | Launch, Home, loss of foreground or process restart | Any incomplete input | Discard the partial route. Return to the dock with no queued launch. |
@@ -102,49 +125,86 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 ### v0.1 · Open an installed app
 
-- [ ] Add CI for the SDK build and emulator tests. Add an icon, TV banner, [TV launcher entry](https://developer.android.com/training/tv/get-started/create) and declare the touchscreen feature with `required="false"`. Launch from the stock TV interface. Leave the Home role untouched.
+- [ ] Add CI for the SDK build and emulator tests.
+- [x] Add an icon, TV banner, [TV launcher entry](https://developer.android.com/training/tv/get-started/create) and declare the touchscreen feature with `required="false"`. Launch from the stock TV interface. Leave the Home role untouched.
 - [x] Query `ACTION_MAIN` with `CATEGORY_LEANBACK_LAUNCHER` through `PackageManager`. Declare matching [package visibility](https://developer.android.com/training/package-visibility/declaring) queries. Exclude Second Moon and unusable activities, deduplicate identical components and sort by localized label with a stable tie break.
 - [x] Show the app grid with a visible focus outline. Offer Refresh and system settings if no apps are available. Fall back from banner to icon and label. Launch the selected component, handle a missing or blocked activity with a short message and refresh the list.
 - [x] Preserve selection across app switches. Refresh on package changes while visible and reconcile on resume. Ignore obsolete query results and stale image requests.
 
 **Pass when** a fresh install can open three different apps offline, return to each selected tile and recover from removing a focused app. Verify that the stock Home button still works.
 
-### v0.2 · Make the dock useful
+### v0.2 · Manage the entire app library
 
-- [ ] Extend the current dock and Settings panel. Let users pin, unpin, reorder, hide and restore apps with the remote. Show a replacement choice when all five slots are full.
-- [ ] Persist each completed edit atomically. Back cancels a reorder. Hiding an app removes its pin. Restoring it returns it to the grid. A failed catalog query must never erase saved preferences.
-- [ ] Add tests for duplicate labels, duplicate pins, a full dock, empty lists, an interrupted package upgrade and a missing selection. Test that a long press cannot also launch the app.
+- [ ] Keep one local catalog. Offer optional discovery of sideloaded apps without a TV entry, prefer TV activities, avoid duplicate tiles and flag possible touch requirements. Support local search, a recently installed filter and an optional Games category.
+- [ ] Offer the same actions through Hold OK and Settings → Manage apps. Support pinning, unpinning, moving, folders, local names and artwork overrides, hiding, restoring, Android App info and the system uninstall flow. Show only applicable actions. Add Lock in v0.3 and Assign Sandwalk in v0.7.
+- [ ] Reorder the dock, All apps grid and individual folders independently. Offer manual, alphabetical, recently launched and most-used sorting. Count only successful launches through Second Moon, keep history local and allow clearing it. Preserve manual order when switching modes.
+- [ ] Let users change grid density and dock capacity. Confirm a replacement when the dock is full. Reducing capacity must preserve access to displaced apps. Keep new apps discoverable without moving existing manual placements.
+- [ ] Save completed edits atomically. Back cancels a move. Hiding removes pins and excludes the app from search, folders, recents and shortcuts. Restore to All apps. Never discard saved choices on a failed scan or transient package upgrade.
 
-**Pass when** a user can build a dock, change their mind mid-edit, reboot, reopen Second Moon and launch their first favorite with one OK press. Hiding every app must still leave a route to restore them.
+**Pass when** a remote-only user can customize each surface, cancel a move, reboot and launch a favorite with one OK press. Test duplicate labels, a full dock, canceled uninstall, missing apps and restoring from an entirely hidden grid. A long press must never launch the app.
 
-### v0.3 · Give Second Moon its identity
+### v0.3 · Protect apps, layout and settings
+
+- [ ] Offer independent controls for requiring a PIN to open selected apps, preventing layout edits and restricting sensitive launcher settings. Explain that these controls cover Second Moon only. Other Android entry points may open apps directly.
+- [ ] Check visibility, availability and locks at a shared launch boundary for every surface, including search, folders, recents, Sandwalk and future Horizons. Recheck the target after authorization. Back or loss of foreground clears a pending request.
+- [ ] Protect changes to locks, shortcut assignments, hidden apps and imports. Store no plaintext PIN. Limit repeated attempts, document recovery and exclude credentials from logs and backups.
+
+**Pass when** a locked app cannot launch from any launcher surface without authorization. Canceling or entering the wrong PIN preserves focus. A layout lock prevents edits while ordinary navigation still works.
+
+### v0.4 · Refine glass, animation and themes
 
 - [ ] Keep the animated desert scene and system clock. Add a local image picker where supported and dimming. Recover from lost file access with the bundled background.
+- [ ] Add wallpaper rotation, day and night variants, glass opacity, accent color and focus intensity. Let users hide labels or nonessential controls while retaining an accessible name and a clear focus indicator.
 - [ ] Evaluate the current 7% enlargement over 125 ms with an immediate high-contrast outline and a short underline. Keep movement interruptible during held keys. Respect system animation settings and offer a motion-free mode.
 - [ ] Keep focus inside open panels, restore the opener on Back and expose meaningful app names and actions to accessibility services. Review long names, right-to-left navigation, font scaling and screen edges.
 
 **Pass when** the selected app is obvious from across the room on light and dark wallpapers, with motion disabled and with artwork missing. Check a short final grid row and fast direction reversals on a physical remote.
 
-### v0.4 · Become a reversible Home replacement
+### v0.5 · Control Center and device shortcuts
+
+- [ ] Open a compact right-side panel from the top controls. Keep launcher settings, system settings and update status reachable. Return focus to the opener on Back.
+- [ ] Detect Wi-Fi, Ethernet, Bluetooth accessories, audio output, display settings, HDMI inputs, sleep timer, screensaver and Do Not Disturb support separately. Use available system panels. Hide unsupported actions and handle denied requests without losing focus.
+- [ ] Offer a startup destination where supported. Default to the dock. Fall back safely if the chosen app is unavailable and honor locks without creating an automatic relaunch loop.
+
+**Pass when** a stick with no HDMI inputs and a TV with selectable inputs both expose working controls. Test denied access, offline status and returning from device settings.
+
+### v0.6 · Default Home and recovery
 
 - [ ] Add a separate [Home intent filter](https://developer.android.com/reference/android/content/Intent#CATEGORY_HOME) with `MAIN`, `HOME` and `DEFAULT`. Retain the TV app entry for preview. Handle repeated Home intents without stacking activities or resetting the selection.
 - [ ] On API 29 and newer, offer the system [Home role](https://developer.android.com/reference/android/app/role/RoleManager#ROLE_HOME) request only when available and user-initiated. On older versions or when the role is unavailable, try a resolvable Home settings screen. If neither works, retain standalone use and explain the limitation.
 - [ ] Document how to select and restore the original launcher on tested devices. Keep system settings accessible even if app discovery fails. Never disable the vendor launcher or intercept Home with an accessibility service.
+- [ ] After repeated failed starts, offer a minimal recovery screen independent of the wallpaper, catalog and animations. Provide system settings, original Home selection, appearance reset and rollback to the last working configuration. Preserve app organization and access rules.
 
 **Pass when** a supported device can set Second Moon as Home, reboot, wake, recover after process death and switch back without a computer. On restricted firmware, canceling or declining the switch must leave a working preview.
 
-### v0.5 · Sandwalk shortcuts
+### v0.7 · Sandwalk shortcuts
 
-- [ ] Implement the [map and navigation rules](#sandwalk) after v0.2 layout persistence and v0.3 focus and motion controls are stable. Keep the feature optional.
+- [ ] Implement the [map and navigation rules](#sandwalk) after v0.2 layout persistence, v0.3 locks and v0.4 motion controls are stable. Keep the feature optional.
 - [ ] Test all 16 direction pairs, held keys, repeated directions, invalid slots, canceled edits, hiding and uninstalling a target, activity recreation and rapid input during launch. Verify exactly one launch per completed valid route and zero in Practice.
 - [ ] On a physical remote, assign Music to Right → Up. Reboot, reorder the dock and use Down → Right → Up. Repeat with motion off, then cancel from each level and check focus restoration. Confirm Down from Settings still returns to the dock.
 - [ ] Update the README and localized guides with the tested controls and a real capture once the feature ships.
 
-**Pass when** a first-time user can find and edit a route using the visible map, and a returning user can open any assigned app in three presses from the dock without waiting for the trail.
+**Pass when** a first-time user can find and edit a route using the visible map, and a returning user can open any unlocked assigned app in three presses from the dock without waiting for the trail. Verify a locked route prompts once and Back cancels without launching.
+
+### v0.8 · Backups, languages and accessibility
+
+- [ ] Export a versioned local backup of the layout, folders, names, appearance and Sandwalk assignments. Validate imports before applying them. Preview missing apps, inaccessible images and replacements. Confirm changes and preserve existing locks.
+- [ ] Move Android interface text into resources. Cover English, French, Spanish, German, Italian and Dutch to match the site. Test fallback strings, long names, font scaling and right-to-left layouts.
+- [ ] Verify screen reader labels, focus order, contrast, reduced motion and operation without touch, a Menu key or long presses. Provide a visible route to every essential action.
+
+**Pass when** a backup restores on a TV with a different catalog, malformed or unsupported files cause no changes and the full setup can be completed using only a D-pad.
+
+### v0.9 · Performance, OLED protection and hardware tests
+
+- [ ] Run the [verification matrix](#verification) on real hardware and emulators. Record tested models, firmware, limitations and measurements. Test Bluetooth remote sleep and reconnection during a move, PIN prompt and incomplete Sandwalk route.
+- [ ] Offer an optional idle scene that fades the clock, dock and focus indicators. Respect Android Ambient Mode and sleep settings. Pause rendering when obscured or asleep. Wake to the previous focus without activating the selected app.
+- [ ] Exercise low memory, process death, extended idle, offline startup, corrupt settings and a failed update. Check that recovery remains usable and a second launch does not repeat a pending action.
+
+**Pass when** the physical TV and low-memory device respond reliably after wake, reconnect and restart. Resolve focus loss, unintended launches, sustained memory growth and unexplained performance regressions before release.
 
 ### v1.0 · Daily use and release
 
-- [ ] Sign the v0.5 test build and v1.0 candidate with the same release key. Test an upgrade with a populated dock and saved Sandwalk routes. Verify preferences survive, bad wallpaper data falls back safely and a denied settings action returns focus.
+- [ ] Sign the v0.9 test build and v1.0 candidate with the same release key. Test an upgrade with a populated dock, folders, locks and saved Sandwalk routes. Verify preferences survive, bad wallpaper data falls back safely and a denied settings action returns focus.
 - [ ] Complete the device and performance checks below. Use Second Moon as the daily launcher for a week. Fix focus loss, unintended launches, startup failures and recovery problems before tagging.
 - [ ] Verify the production links, update feed and localized documentation against the final feature list. Publish the first public website and a signed APK with checksum, release notes, screenshots, install and rollback instructions, and a tested-device table. Keep the signing key outside Git and retain a secure backup for upgrades.
 
@@ -169,8 +229,32 @@ adb shell am start -W -n app.secondmoon.tv/.MainActivity
 
 At v0.1, record device, OS, catalog size, APK size, cold start to first usable focus, return latency and idle memory. Repeat on the same hardware with release builds at each milestone. Use [Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview) or a system trace for startup and scrolling. Measure at least ten cold starts and a fixed 30-second D-pad run. Investigate a median startup or memory regression above 10% before shipping. Confirm the static screen does no continuous rendering and repeated grid visits do not grow memory without bound.
 
-## After v1, in order
+## Horizons
 
-1. **More library controls.** Add optional discovery of non-TV apps, custom banners and categories. Label apps that may need touch input. Add versioned layout export and restore with a preview of unavailable apps.
-2. **Continue Watching.** First test whether a regular third-party launcher can read useful Watch Next entries and open their destinations on each target device. Only ship a shelf where that succeeds. Hide it on denial or empty results, and keep app launch independent of media loading.
-3. **Device shortcuts.** Try input switching and network or audio settings one capability at a time. Show only working actions. Evaluate weather and notifications separately because each changes the permissions or privacy assumptions.
+### v1.1 · Switch between themed spaces
+
+Horizons is optional. A Horizon combines a wallpaper, dock, app arrangement and shortcuts. Switching spaces should feel like looking across the same landscape. Keep the existing single home screen for anyone who leaves Horizons off.
+
+| Example space | Scene | Apps |
+| --- | --- | --- |
+| Home | Golden eclipse | Everyday favorites |
+| Cinema | Twilight dunes | Streaming and media players |
+| Arcade | Violet desert night | Games and emulators |
+| Music | Moonlit mountains | Music and audio |
+| Family | Soft sunrise | Shared family apps |
+
+- [ ] Migrate the existing layout into Home without changing its pins, folders, wallpaper or Sandwalk routes. Offer the other spaces as editable presets. Support creating, renaming, reordering and removing spaces. Keep Home available as a fallback.
+- [ ] Add a switcher to Control Center. Left and Right preview a space inside the switcher, OK commits and Back cancels. Preserve dock navigation and Down for Sandwalk. Remember each space’s last valid focus and scroll position.
+- [ ] Default to shared Sandwalk routes with explicit per-space overrides. Identify the active space on the map. Cancel unfinished routes on a switch. Enforce hidden apps, app PINs and layout and settings locks globally. Family uses the same access rules as Home.
+- [ ] Animate the transition through scene depth and lighting. Keep it interruptible, load only needed artwork and switch instantly with reduced motion. Fall back to the bundled scene if a file disappears.
+- [ ] Extend export and restore to include spaces. Accept v1.0 backups as Home. Disabling Horizons returns to Home without deleting saved spaces.
+
+**Pass when** upgrading preserves the original Home, switching between Cinema and Arcade restores each layout, Back cancels a preview and a locked app stays protected in every space. Test rapid switches, reboot, a missing wallpaper and reduced motion on low-memory hardware.
+
+## Later releases
+
+### v1.2+ · Optional integrations
+
+1. **Continue Watching.** Verify that a third-party launcher can read useful Watch Next entries and open their destinations. Hide empty or denied shelves and apply app locks to every launch.
+2. **Media libraries.** Evaluate Plex, Jellyfin, Stremio and cross-service search separately. Keep credentials and network failures isolated from local app launching.
+3. **Advanced features.** Consider separate user profiles, a phone remote, widgets, weather, notifications, icon packs, custom fonts and home automation only where the benefit justifies the permissions and ongoing cost. Keep each integration optional.
