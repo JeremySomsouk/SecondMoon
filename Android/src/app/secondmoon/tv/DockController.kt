@@ -21,7 +21,8 @@ class DockController(
     private val onNavigateUp: () -> Unit,
     private val onSelectionChanged: (String?) -> Unit,
     private val onMoveCommit: (LayoutState) -> Unit,
-    private val onMoveCancel: (LayoutState) -> Unit
+    private val onMoveCancel: (LayoutState) -> Unit,
+    private val onNavigateDown: () -> Boolean = { false }
 ) {
     companion object {
         const val ALL_APPS_ID = "__secondmoon_all_apps__"
@@ -291,7 +292,12 @@ class DockController(
                             true
                         }
                     }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> true
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (movingAppId == null && event.repeatCount == 0) {
+                            onNavigateDown()
+                        }
+                        true
+                    }
                     else -> false
                 }
             }
@@ -334,7 +340,12 @@ class DockController(
                         onNavigateUp()
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> true
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (movingAppId == null && event.repeatCount == 0) {
+                            onNavigateDown()
+                        }
+                        true
+                    }
                     else -> false
                 }
             }
