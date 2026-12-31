@@ -1,4 +1,4 @@
-package app.downstage.tv
+package app.secondmoon.tv
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -21,7 +21,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
-private const val origin = "https://dwnstage.pages.dev/"
+private const val origin = "https://secondmoon.pages.dev/"
 private const val maxBytes = 32 * 1024 * 1024
 private val worker = Executors.newSingleThreadExecutor()
 
@@ -132,7 +132,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                 if (manualCheck && activity.hasWindowFocus()) {
                     when {
                         result.isFailure -> message("Couldn’t check or download the update. Try again later.")
-                        release == null -> message("Downstage $currentVersion is up to date.")
+                        release == null -> message("Second Moon $currentVersion is up to date.")
                         else -> offer(release)
                     }
                 }
@@ -157,7 +157,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
             val part = File(context.cacheDir, "pending.apk")
             try {
                 part.outputStream().use { out ->
-                    fetch("Downstage.apk", latest.size) { bytes, count -> out.write(bytes, 0, count) }
+                    fetch("SecondMoon.apk", latest.size) { bytes, count -> out.write(bytes, 0, count) }
                 }
                 check(verified(part, latest) && part.renameTo(apk))
             } finally {
@@ -184,7 +184,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
 
     private fun offer(release: Release) {
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("Downstage ${release.version}")
+            .setTitle("Second Moon ${release.version}")
             .setMessage("The update is downloaded. Install it now?")
             .setNegativeButton("Later", null)
             .setPositiveButton("Install") { _, _ ->
@@ -196,7 +196,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                     val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                     runCatching { activity.startActivity(intent) }.onFailure {
                         clearRequest()
-                        message("Allow Downstage to install apps in Android settings, then retry.")
+                        message("Allow Second Moon to install apps in Android settings, then retry.")
                     }
                 }
             }.create()

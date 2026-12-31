@@ -1,4 +1,4 @@
-package app.downstage.tv
+package app.secondmoon.tv
 
 import android.animation.ValueAnimator
 import android.content.Context

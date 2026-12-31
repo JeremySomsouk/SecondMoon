@@ -4,17 +4,17 @@ APK downloaden
 Installatie
 Voor ontwikkelaars
 Testversie
-Downstage op Android TV met Instellingen geselecteerd op de balk
+Second Moon op Android TV met Instellingen geselecteerd op de balk
 Installeren op je tv
-Voer dwnstage.pages.dev/Downstage.apk in een downloadapp op je tv in of zet het ondertekende bestand over via USB. Open de APK met een bestandsbeheerder. Geef zo nodig toestemming voor installatie vanuit deze bron en bevestig.
-Open Downstage via je apps. De thuisknop behoudt zijn functie. Wil je de app verwijderen? Kies in de instellingen van Android TV voor Apps, Downstage en Verwijderen.
+Voer secondmoon.pages.dev/SecondMoon.apk in een downloadapp op je tv in of zet het ondertekende bestand over via USB. Open de APK met een bestandsbeheerder. Geef zo nodig toestemming voor installatie vanuit deze bron en bevestig.
+Open Second Moon via je apps. De thuisknop behoudt zijn functie. Wil je de app verwijderen? Kies in de instellingen van Android TV voor Apps, Second Moon en Verwijderen.
 De afstandsbediening gebruiken
 Ga naar links of rechts. De geselecteerde app wordt groter en krijgt een amberkleurige rand. Druk op OK om de app te starten en op omhoog voor All apps of Settings. Terug sluit het overzicht. De interface is Engelstalig.
 Alleen apps met een tv-ingang verschijnen. Ontbreekt een app? Kies Settings → Refresh apps. Apps voor telefoons vereisen soms een aanraakscherm.
 Hoe beweegt de woestijn?
 Android tekent zandkorrels, nevel en bewegend licht over een lokaal panorama. Er is geen videostream nodig. Kies Settings → Turn off motion om de beweging te stoppen. Je keuze blijft bewaard.
 Updates en privacy
-Bij elke start controleert Downstage de versie via HTTPS en downloadt een nieuwe APK op de achtergrond. Kies Update available en daarna Install. Bevestig in Android. Sta zo nodig toe dat Downstage apps installeert en keer terug.
+Bij elke start controleert Second Moon de versie via HTTPS en downloadt een nieuwe APK op de achtergrond. Kies Update available en daarna Install. Bevestig in Android. Sta zo nodig toe dat Second Moon apps installeert en keer terug.
 De lijst met apps blijft op je tv. Er is geen ingebouwde analyse. Cloudflare verzorgt de downloads en het manifest. Je kunt apps offline starten. Het bestand wordt gecontroleerd op grootte, SHA-256, pakketnaam, versie en ondertekening.
 Bouwen en bijdragen
 Gebruik JDK 21, Kotlin en Android SDK 36. De opdracht hieronder maakt een ontwikkelversie met een aparte sleutel. Gebruik een testapparaat. De Kotlin-code houdt appdetectie, bediening, landschap en updates gescheiden.

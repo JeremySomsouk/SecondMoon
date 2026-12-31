@@ -7,7 +7,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 release = json.loads((root / "latest.json").read_text())
-apk = (root / "Downstage.apk").read_bytes()
+apk = (root / "SecondMoon.apk").read_bytes()
 assert len(apk) == release["size"]
 assert hashlib.sha256(apk).hexdigest() == release["sha256"]
 urls = [e.text for e in ET.parse(root / "sitemap.xml").iterfind(".//{*}loc")]
@@ -18,7 +18,7 @@ for url in urls:
     assert f'rel="canonical" href="{url}"' in html
     assert html.count('rel="alternate" hreflang=') == 7
     assert all(f'href="{other}"' in html for other in urls)
-    assert 'href="/Downstage.apk"' in html
+    assert 'href="/SecondMoon.apk"' in html
     assert release["sha256"] in html
     assert release["versionName"] in html
     assert "noindex" not in html.lower()

@@ -20,7 +20,7 @@ test -s scripts/release-cert.sha256
 ./scripts/build-android.sh --release
 stage=$(mktemp -d "$PWD/.build/site.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-python3 scripts/site.py "$stage" dist/Downstage.apk
+python3 scripts/site.py "$stage" dist/SecondMoon.apk
 python3 scripts/check-site.py "$stage"
 if [[ ${1:-} == --prepare ]]; then
     echo "Local preview in dist/public/"
@@ -28,5 +28,5 @@ if [[ ${1:-} == --prepare ]]; then
     cp -R "$stage/." dist/public/
     exit 0
 fi
-"${WRANGLER:-wrangler}" pages deploy "$stage" --project-name dwnstage --branch master \
-    --commit-dirty=true --commit-message "Downstage TV release"
+"${WRANGLER:-wrangler}" pages deploy "$stage" --project-name secondmoon --branch muadib \
+    --commit-dirty=true --commit-message "Second Moon TV release"

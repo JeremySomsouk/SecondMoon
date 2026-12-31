@@ -1,5 +1,5 @@
 <resources>
-    <style name="Downstage" parent="android:style/Theme.Material.NoActionBar">
+    <style name="SecondMoon" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#150e0b</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:colorAccent">#ffce87</item>

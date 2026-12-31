@@ -1,5 +1,5 @@
--keep public class app.downstage.tv.MainActivity { public <init>(); }
--keep public class app.downstage.tv.InstallResult { public <init>(); }
+-keep public class app.secondmoon.tv.MainActivity { public <init>(); }
+-keep public class app.secondmoon.tv.InstallResult { public <init>(); }
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
 -dontwarn org.jetbrains.annotations.NotNull

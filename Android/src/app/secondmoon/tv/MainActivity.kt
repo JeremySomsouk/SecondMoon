@@ -1,4 +1,4 @@
-package app.downstage.tv
+package app.secondmoon.tv
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         })
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(caption("DOWNSTAGE", 16f).apply {
+            addView(caption("SECOND MOON", 16f).apply {
                 letterSpacing = .26f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -231,7 +231,7 @@ class MainActivity : Activity() {
     private fun showSettings() {
         val actions = arrayOf(updater.actionLabel, if (motion) "Turn off motion" else "Turn on motion",
             "Refresh apps", "Android TV settings")
-        AlertDialog.Builder(this).setTitle("Downstage  ·  ${updater.currentVersion}")
+        AlertDialog.Builder(this).setTitle("Second Moon  ·  ${updater.currentVersion}")
             .setItems(actions) { _, choice ->
                 when (choice) {
                     0 -> updater.checkForUpdates(manual = true)

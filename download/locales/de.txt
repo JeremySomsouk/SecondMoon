@@ -4,17 +4,17 @@ APK herunterladen
 Installation
 Entwicklung
 Vorschau
-Downstage auf Android TV mit ausgewählten Einstellungen im Dock
+Second Moon auf Android TV mit ausgewählten Einstellungen im Dock
 Auf dem Fernseher installieren
-Gib dwnstage.pages.dev/Downstage.apk in einen TV-Downloader ein oder übertrage die signierte Datei per USB. Öffne die APK im Dateimanager. Erlaube bei Bedarf die Installation aus dieser Quelle und bestätige den Vorgang.
-Öffne Downstage über die App-Liste. Die Home-Taste behält ihre Funktion. Zum Entfernen öffnest du die Einstellungen von Android TV und wählst Apps, Downstage und Deinstallieren.
+Gib secondmoon.pages.dev/SecondMoon.apk in einen TV-Downloader ein oder übertrage die signierte Datei per USB. Öffne die APK im Dateimanager. Erlaube bei Bedarf die Installation aus dieser Quelle und bestätige den Vorgang.
+Öffne Second Moon über die App-Liste. Die Home-Taste behält ihre Funktion. Zum Entfernen öffnest du die Einstellungen von Android TV und wählst Apps, Second Moon und Deinstallieren.
 Mit der Fernbedienung navigieren
 Mit links und rechts wechselst du zwischen Apps. Die Auswahl wird größer und bekommt einen bernsteinfarbenen Rahmen. OK startet die App. Nach oben gelangst du zu All apps oder Settings. Zurück schließt das Raster. Die Oberfläche ist auf Englisch.
 Nur Apps mit einem TV-Starteintrag erscheinen. Fehlt eine App, wähle Settings → Refresh apps. Reine Smartphone-Apps erfordern oft einen Touchscreen.
 Wie bewegt sich die Wüste?
 Android zeichnet Sandkörner, Dunst und Lichtreflexe über ein lokal gespeichertes Panorama. Es läuft kein Videostream. Settings → Turn off motion stoppt die Animation. Die Auswahl bleibt gespeichert.
 Updates und Datenschutz
-Bei jedem Start prüft Downstage die aktuelle Version über HTTPS und lädt neue Versionen im Hintergrund. Wähle Update available, dann Install und bestätige in Android. Erlaube Downstage bei Bedarf die Installation und kehre zur App zurück.
+Bei jedem Start prüft Second Moon die aktuelle Version über HTTPS und lädt neue Versionen im Hintergrund. Wähle Update available, dann Install und bestätige in Android. Erlaube Second Moon bei Bedarf die Installation und kehre zur App zurück.
 Die App-Liste bleibt auf dem Fernseher. Es gibt keine integrierte Analyse. Cloudflare liefert die Downloads und das Manifest aus. Der App-Start funktioniert offline. Größe, SHA-256, Paketname, Version und Signatur werden geprüft.
 Bauen und mitarbeiten
 Verwende JDK 21, Kotlin und Android SDK 36. Der folgende Befehl erzeugt eine separat signierte Entwicklungs-APK. Nutze ein Testgerät. Der Kotlin-Code trennt App-Erkennung, Bedienelemente, Wüstenszene und Updates.

@@ -8,9 +8,8 @@ import xml.etree.ElementTree as ET
 from html import escape
 from pathlib import Path
 
-BASE = "https://dwnstage.pages.dev"
-REPO = "https://github.com/JeremySomsouk/downstage"
-REF = "master"
+BASE = "https://secondmoon.pages.dev"
+REPO = "https://github.com/JeremySomsouk/SecondMoon"
 LANGS = dict(en="English", fr="Français", es="Español", de="Deutsch", it="Italiano", nl="Nederlands")
 PATHS = {lang: f"/{lang}/" if lang != "en" else "/" for lang in LANGS}
 SOURCE = Path("download")
@@ -37,41 +36,41 @@ def page(lang, release):
                              (15, "updates", 2), (18, "dev", 2)]:
         paragraphs = "".join(f"<p>{line}</p>" for line in t[i + 1:i + count + 1])
         if anchor == "dev":
-            paragraphs += (f'<pre>./scripts/build-android.sh</pre><a href="{REPO}/tree/{REF}">{t[21]} ↗</a>'
-                           f' · <a href="{REPO}/blob/{REF}/plan.md">{t[22]} ↗</a>')
+            paragraphs += (f'<pre>./scripts/build-android.sh</pre><a href="{REPO}">{t[21]} ↗</a>'
+                           f' · <a href="{REPO}/blob/HEAD/plan.md">{t[22]} ↗</a>')
         sections.append(f'<section id="{anchor}"><h2>{t[i]}</h2><div>{paragraphs}</div></section>')
     info = {
         "@context": "https://schema.org", "@type": "SoftwareApplication",
-        "name": "Downstage", "description": lines[1], "url": canonical,
+        "name": "Second Moon", "description": lines[1], "url": canonical,
         "operatingSystem": "Android TV 8.0+", "applicationCategory": "UtilitiesApplication",
-        "softwareVersion": version, "downloadUrl": f"{BASE}/Downstage.apk",
-        "screenshot": f"{BASE}/downstage.jpg", "isAccessibleForFree": True,
+        "softwareVersion": version, "downloadUrl": f"{BASE}/SecondMoon.apk",
+        "screenshot": f"{BASE}/secondmoon.jpg", "isAccessibleForFree": True,
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     }
     return f"""<!doctype html>
 <html lang="{lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Downstage — {t[0]}</title><meta name="description" content="{t[1]}">
+<title>Second Moon — {t[0]}</title><meta name="description" content="{t[1]}">
 <link rel="canonical" href="{canonical}">
 {alternates}
-<meta property="og:title" content="Downstage — {t[0]}"><meta property="og:type" content="website">
+<meta property="og:title" content="Second Moon — {t[0]}"><meta property="og:type" content="website">
 <meta property="og:description" content="{t[1]}"><meta property="og:url" content="{canonical}">
-<meta property="og:image" content="{BASE}/downstage.jpg"><meta property="og:image:alt" content="{t[6]}">
+<meta property="og:image" content="{BASE}/secondmoon.jpg"><meta property="og:image:alt" content="{t[6]}">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#150f0c">
 <link rel="stylesheet" href="/styles.css"><script type="application/ld+json">{json.dumps(info)}</script>
 </head><body>
-<header><a class="brand" href="{PATHS[lang]}">DOWNSTAGE</a>
-<nav><a href="#install">{t[3]}</a><a href="#dev">{t[4]}</a><a href="{REPO}/tree/{REF}">GitHub ↗</a></nav></header>
+<header><a class="brand" href="{PATHS[lang]}">SECOND MOON</a>
+<nav><a href="#install">{t[3]}</a><a href="#dev">{t[4]}</a><a href="{REPO}">GitHub ↗</a></nav></header>
 <main><article><div><small>{t[5]} &nbsp; / &nbsp; v{version}</small>
 <h1>{t[0]}</h1><p>{t[1]}</p>
-<a class="download" href="/Downstage.apk" download>↓ &nbsp;{t[2]}</a>
+<a class="download" href="/SecondMoon.apk" download>↓ &nbsp;{t[2]}</a>
 <aside>Android TV 8+ &nbsp; · &nbsp; {round(release['size']/1024)} KiB</aside></div>
-<a href="/downstage.jpg"><img width="1920" height="1080" src="/downstage.webp" alt="{t[6]}"></a>
+<a href="/secondmoon.jpg"><img width="1920" height="1080" src="/secondmoon.webp" alt="{t[6]}"></a>
 </article><nav class="langs">{languages}</nav>
 {''.join(sections)}
 <section><h2>SHA-256</h2><div><code>{release['sha256']}</code>
 <p><a href="/latest.json">latest.json</a> · <a href="/llms.txt">llms.txt</a></p></div></section>
-</main><footer>Downstage &nbsp; / &nbsp; GPL-3.0 &nbsp; / &nbsp; Kotlin</footer></body></html>
+</main><footer>Second Moon &nbsp; / &nbsp; GPL-3.0 &nbsp; / &nbsp; Kotlin</footer></body></html>
 """
 
 
@@ -86,8 +85,8 @@ def build(dest, apk):
     if not 0 < release["size"] < 25 * 1024 * 1024:
         raise ValueError("APK is outside the release size budget")
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(apk, dest / "Downstage.apk")
-    for name in ("_headers", "styles.css", "downstage.webp", "downstage.jpg"):
+    shutil.copyfile(apk, dest / "SecondMoon.apk")
+    for name in ("_headers", "styles.css", "secondmoon.webp", "secondmoon.jpg"):
         shutil.copyfile(SOURCE / name, dest / name)
     (dest / "latest.json").write_text(json.dumps(release) + "\n")
     sitemap = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
@@ -98,9 +97,9 @@ def build(dest, apk):
         ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = BASE + path
     ET.ElementTree(sitemap).write(dest / "sitemap.xml", encoding="utf-8", xml_declaration=True)
     (dest / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}/sitemap.xml\n")
-    (dest / "404.html").write_text('<a href="/">Downstage</a>')
+    (dest / "404.html").write_text('<a href="/">Second Moon</a>')
     links = "\n".join(f"- [{LANGS[k]}]({BASE}{v})" for k, v in PATHS.items())
-    (dest / "llms.txt").write_text(f"""# Downstage
+    (dest / "llms.txt").write_text(f"""# Second Moon
 
 > Free native Kotlin app launcher for Android TV 8+ and Google TV. Version {version} is a preview.
 > Opens alongside the existing launcher. Default Home replacement and pinning are planned.
@@ -110,10 +109,10 @@ def build(dest, apk):
 {links}
 
 ## Developers
-- [Source and build guide]({REPO}/tree/{REF})
-- [Roadmap]({REPO}/blob/{REF}/plan.md)
+- [Source and build guide]({REPO})
+- [Roadmap]({REPO}/blob/HEAD/plan.md)
 - [Release metadata]({BASE}/latest.json)
-- [Signed APK]({BASE}/Downstage.apk)
+- [Signed APK]({BASE}/SecondMoon.apk)
 """, encoding="utf-8")
 
 

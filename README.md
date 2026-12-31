@@ -1,4 +1,4 @@
-# Downstage for Android TV
+# Second Moon for Android TV
 
 A free, open-source Android TV and Google TV app launcher with an animated desert wallpaper, a glass dock and D-pad navigation. Built in native Kotlin for the biggest screen in the house.
 
@@ -6,7 +6,7 @@ A free, open-source Android TV and Google TV app launcher with an animated deser
 
 [Build from source](#build-from-source) · [Remote controls](#remote-controls) · [Developer guide](#developer-guide) · [Roadmap](plan.md)
 
-![Downstage running on an Android TV emulator. The Settings banner has an amber focus ring beneath an eclipse over sand dunes.](download/downstage.webp)
+![Second Moon running on an Android TV emulator. The Settings banner has an amber focus ring beneath an eclipse over sand dunes.](download/secondmoon.webp)
 
 ## Can I download an APK?
 
@@ -14,13 +14,13 @@ The first public download is planned for **v1.0.0**. All earlier builds are for 
 
 ## What the preview does
 
-- **Launch TV apps.** Browse a scrolling row of installed TV apps or open the full grid. Downstage reads Android’s app catalog, using the app banner, icon or name as available.
+- **Launch TV apps.** Browse a scrolling row of installed TV apps or open the full grid. Second Moon reads Android’s app catalog, using the app banner, icon or name as available.
 - **See where you are.** The selected app has a larger tile, amber outline and a text label. Its position is restored when you return from another app during the same session.
 - **Keep the landscape visible.** A thin translucent dock samples the colors behind it. The scene layers shifting highlights, dust and wind over a bundled desert panorama. It needs no video stream.
 - **Turn motion off.** Select **Settings → Turn off motion**. The choice persists between launches. Animation pauses when you leave the app.
 - **Stay independent of a feed.** There are no sponsored rows, autoplay previews, accounts, analytics SDKs or recommendations. The catalog works without a connection.
 
-The preview uses alphabetical order. Pinning favorites, hiding apps, choosing another wallpaper and replacing the default Home app are future milestones. See [the implementation plan](plan.md) for the acceptance tests.
+The preview uses alphabetical order. Pinning favorites, hiding apps, choosing another wallpaper and replacing the default Home app are future milestones. The planned [Sandwalk](plan.md#sandwalk) shortcuts will let you open up to 16 apps using two directional choices from a map. See [the implementation plan](plan.md) for the acceptance tests.
 
 ## Remote controls
 
@@ -32,9 +32,9 @@ The preview uses alphabetical order. Pinning favorites, hiding apps, choosing an
 | OK | Open an app, a grid or a settings action |
 | Back | Close a panel or leave the preview |
 
-**Missing an app?** Choose **Settings → Refresh apps**. Downstage lists activities that declare Android TV support. Sideloaded phone apps without a TV entry may be missing even if Android lists them under system settings.
+**Missing an app?** Choose **Settings → Refresh apps**. Second Moon lists activities that declare Android TV support. Sideloaded phone apps without a TV entry may be missing even if Android lists them under system settings.
 
-**Need the device settings?** Choose **Settings → Android TV settings**. To remove the preview, use the device’s Apps menu, select Downstage and choose Uninstall.
+**Need the device settings?** Choose **Settings → Android TV settings**. To remove the preview, use the device’s Apps menu, select Second Moon and choose Uninstall.
 
 ## Build from source
 
@@ -42,8 +42,8 @@ Use JDK 21, a Kotlin/JVM compiler, Android SDK Platform 36, Build Tools 36.0.0, 
 
 ```sh
 ./scripts/build-android.sh
-adb install -r dist/Downstage-dev.apk
-adb shell am start -W -n app.downstage.tv/.MainActivity
+adb install -r dist/SecondMoon-dev.apk
+adb shell am start -W -n app.secondmoon.tv/.MainActivity
 ```
 
 The build compiles Android resources, compiles Kotlin with warnings as errors, shrinks the result with R8 and verifies APK alignment and signing. It generates an ignored development key under `.build/dev-key/`. Keep that key to install subsequent development builds over the same package.
@@ -52,7 +52,7 @@ Use an Android TV emulator or a dedicated test device. A development APK and an 
 
 ## Developer guide
 
-The application lives in [Android/src/app/downstage/tv](Android/src/app/downstage/tv). It uses the Android SDK and Kotlin standard library. The website is static HTML generated with Python.
+The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondmoon/tv). It uses the Android SDK and Kotlin standard library. The website is static HTML generated with Python.
 
 | Component | Responsibility |
 | --- | --- |
@@ -76,7 +76,7 @@ To change the theme, start with the bundled panorama and `DesertScene`. Keep app
 
 Every activity start schedules a background check of the HTTPS release manifest. An unavailable feed leaves the launcher usable. The public feed is intentionally unavailable during 0.x development.
 
-A newer version downloads to private cache. Before opening the installer, Downstage checks the file size, SHA-256 digest, package name, version and signing certificate against the running app. A completed download changes **Settings** to **Update available**. Choose **Install** and confirm in Android. The first update may require allowing installs from Downstage. A manual check is available in Settings.
+A newer version downloads to private cache. Before opening the installer, Second Moon checks the file size, SHA-256 digest, package name, version and signing certificate against the running app. A completed download changes **Settings** to **Update available**. Choose **Install** and confirm in Android. The first update may require allowing installs from Second Moon. A manual check is available in Settings.
 
 The app uses Internet access for the update service and requests package installation for upgrades. The installed app list stays on the TV. The hosting provider receives ordinary network requests, including the client IP address. No accessibility service, usage access or device administrator privileges are required.
 
@@ -86,7 +86,7 @@ The download guide includes English, French, Spanish, German, Italian and Dutch 
 
 ```sh
 ./scripts/build-android.sh
-python3 scripts/site.py .build/local-site dist/Downstage-dev.apk
+python3 scripts/site.py .build/local-site dist/SecondMoon-dev.apk
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/local-site
 ```
 
@@ -102,6 +102,6 @@ For v1.0.0, complete the [release checklist](plan.md), update all preview copy, 
 
 Start with an open task in [plan.md](plan.md). Include the TV model or emulator image, Android version, remote sequence, expected result and observed behavior when reporting a problem. Keep screenshots free of account information.
 
-Downstage takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The desert panorama was AI-generated for this project. The motion is rendered on the device.
+Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The desert panorama was AI-generated for this project. The motion is rendered on the device.
 
 [GNU General Public License v3.0](LICENSE)
