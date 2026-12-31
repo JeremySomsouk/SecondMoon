@@ -21,6 +21,7 @@ enum class ControlActionId(
     DO_NOT_DISTURB("do_not_disturb", "Do Not Disturb", true, ControlSection.DEVICE),
     UPDATES("updates", "Updates", true, ControlSection.LAUNCHER),
     STARTUP_DESTINATION("startup_destination", "Startup destination", true, ControlSection.LAUNCHER),
+    DEFAULT_HOME("default_home", "Default Home", true, ControlSection.LAUNCHER),
     LAUNCHER_SETTINGS("launcher_settings", "Second Moon settings", false, ControlSection.LAUNCHER),
     ANDROID_SETTINGS("android_settings", "Android TV settings", true, ControlSection.LAUNCHER)
 }

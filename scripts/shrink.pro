@@ -1,4 +1,5 @@
 -keep public class app.secondmoon.tv.MainActivity { public <init>(); }
+-keep public class app.secondmoon.tv.RecoveryActivity { public <init>(); }
 -keep public class app.secondmoon.tv.InstallResult { public <init>(); }
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
