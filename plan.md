@@ -20,7 +20,7 @@ Start each task from the latest `origin/muadib`. The repository root is the dire
 
 ### Where to start
 
-**Next up is v0.2.** Begin with the catalog and layout model in parallel. Agree on component identity, saved ordering and the difference between hidden and unavailable apps before wiring navigation. Add a single launch path that all surfaces can use for v0.3 access checks. The table below describes planned scope.
+**Next up is v0.4 (glass, animation and themes) and v0.5 (Control Center).** v0.2 app library management and v0.3 privacy locks are implemented with local JVM tests and await emulator/hardware D-pad verification. The table below describes planned scope.
 
 | Milestone | Outcome |
 | --- | --- |
@@ -135,19 +135,19 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 ### v0.2 · Manage the entire app library
 
-- [ ] Keep one local catalog. Offer optional discovery of sideloaded apps without a TV entry, prefer TV activities, avoid duplicate tiles and flag possible touch requirements. Support local search, a recently installed filter and an optional Games category.
-- [ ] Offer the same actions through Hold OK and Settings → Manage apps. Support pinning, unpinning, moving, folders, local names and artwork overrides, hiding, restoring, Android App info and the system uninstall flow. Show only applicable actions. Add Lock in v0.3 and Assign Sandwalk in v0.7.
-- [ ] Reorder the dock, All apps grid and individual folders independently. Offer manual, alphabetical, recently launched and most-used sorting. Count only successful launches through Second Moon, keep history local and allow clearing it. Preserve manual order when switching modes.
-- [ ] Let users change grid density and dock capacity. Confirm a replacement when the dock is full. Reducing capacity must preserve access to displaced apps. Keep new apps discoverable without moving existing manual placements.
-- [ ] Save completed edits atomically. Back cancels a move. Hiding removes pins and excludes the app from search, folders, recents and shortcuts. Restore to All apps. Never discard saved choices on a failed scan or transient package upgrade.
+- [x] Keep one local catalog. Offer optional discovery of sideloaded apps without a TV entry, prefer TV activities, avoid duplicate tiles and flag possible touch requirements. Support local search, a recently installed filter and an optional Games category.
+- [x] Offer the same actions through Hold OK and Settings → Manage apps. Support pinning, unpinning, moving, folders, local names and artwork overrides, hiding, restoring, Android App info and the system uninstall flow. Show only applicable actions. Add Lock in v0.3 and Assign Sandwalk in v0.7.
+- [x] Reorder the dock, All apps grid and individual folders independently. Offer manual, alphabetical, recently launched and most-used sorting. Count only successful launches through Second Moon, keep history local and allow clearing it. Preserve manual order when switching modes.
+- [x] Let users change grid density and dock capacity. Confirm a replacement when the dock is full. Reducing capacity must preserve access to displaced apps. Keep new apps discoverable without moving existing manual placements.
+- [x] Save completed edits atomically. Back cancels a move. Hiding removes pins and excludes the app from search, folders, recents and shortcuts. Restore to All apps. Never discard saved choices on a failed scan or transient package upgrade.
 
 **Pass when** a remote-only user can customize each surface, cancel a move, reboot and launch a favorite with one OK press. Test duplicate labels, a full dock, canceled uninstall, missing apps and restoring from an entirely hidden grid. A long press must never launch the app.
 
 ### v0.3 · Protect apps, layout and settings
 
-- [ ] Offer independent controls for requiring a PIN to open selected apps, preventing layout edits and restricting sensitive launcher settings. Explain that these controls cover Second Moon only. Other Android entry points may open apps directly.
-- [ ] Check visibility, availability and locks at a shared launch boundary for every surface, including search, folders, recents, Sandwalk and future Horizons. Recheck the target after authorization. Back or loss of foreground clears a pending request.
-- [ ] Protect changes to locks, shortcut assignments, hidden apps and imports. Store no plaintext PIN. Limit repeated attempts, document recovery and exclude credentials from logs and backups.
+- [x] Offer independent controls for requiring a PIN to open selected apps, preventing layout edits and restricting sensitive launcher settings. Explain that these controls cover Second Moon only. Other Android entry points may open apps directly.
+- [x] Check visibility, availability and locks at a shared launch boundary for every surface, including search, folders, recents, Sandwalk and future Horizons. Recheck the target after authorization. Back or loss of foreground clears a pending request.
+- [x] Protect changes to locks, shortcut assignments, hidden apps and imports. Store no plaintext PIN. Limit repeated attempts, document recovery and exclude credentials from logs and backups.
 
 **Pass when** a locked app cannot launch from any launcher surface without authorization. Canceling or entering the wrong PIN preserves focus. A layout lock prevents edits while ordinary navigation still works.
 

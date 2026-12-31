@@ -1,0 +1,161 @@
+package app.secondmoon.tv
+
+import java.text.Collator
+import java.util.Locale
+
+enum class SortMode(val label: String) {
+    MANUAL("Manual"),
+    ALPHABETICAL("Alphabetical"),
+    RECENTLY_LAUNCHED("Recently launched"),
+    MOST_USED("Most used");
+
+    fun next(): SortMode {
+        val values = values()
+        return values[(ordinal + 1) % values.size]
+    }
+}
+
+enum class LibraryFilter(val label: String) {
+    ALL("All"),
+    RECENTLY_INSTALLED("Recent"),
+    GAMES("Games")
+}
+
+data class CatalogEntry(
+    val id: String,
+    val packageName: String,
+    val className: String,
+    val label: String,
+    val isTvActivity: Boolean,
+    val mayRequireTouch: Boolean,
+    val isGame: Boolean,
+    val firstInstallTime: Long
+)
+
+object CatalogLogic {
+    fun reconcile(
+        tvCandidates: List<CatalogEntry>,
+        sideloadCandidates: List<CatalogEntry>,
+        includeSideloaded: Boolean,
+        selfPackage: String,
+        locale: Locale = Locale.getDefault()
+    ): List<CatalogEntry> {
+        val tv = tvCandidates
+            .filter { it.packageName != selfPackage }
+            .distinctBy { it.id }
+            .map { it.copy(isTvActivity = true, mayRequireTouch = false) }
+        val tvPackages = tv.mapTo(mutableSetOf()) { it.packageName }
+        val extras = if (includeSideloaded) {
+            sideloadCandidates
+                .filter { it.packageName != selfPackage && it.packageName !in tvPackages }
+                .distinctBy { it.id }
+                .map { it.copy(isTvActivity = false, mayRequireTouch = true) }
+        } else {
+            emptyList()
+        }
+        val collator = Collator.getInstance(locale)
+        return (tv + extras).sortedWith(compareBy(collator) { entry: CatalogEntry -> entry.label }.thenBy { it.id })
+    }
+
+    fun effectiveLabel(entry: CatalogEntry, customLabels: Map<String, String>): String =
+        customLabels[entry.id]?.trim()?.takeIf { it.isNotEmpty() } ?: entry.label
+
+    fun sortEntries(
+        entries: List<CatalogEntry>,
+        sortMode: SortMode,
+        manualOrder: List<String>,
+        customLabels: Map<String, String>,
+        launchHistory: Map<String, LaunchStats>,
+        locale: Locale = Locale.getDefault()
+    ): List<CatalogEntry> {
+        val collator = Collator.getInstance(locale)
+        val alphaComparator = Comparator<CatalogEntry> { a, b ->
+            val cmp = collator.compare(effectiveLabel(a, customLabels), effectiveLabel(b, customLabels))
+            if (cmp != 0) cmp else a.id.compareTo(b.id)
+        }
+        return when (sortMode) {
+            SortMode.ALPHABETICAL -> entries.sortedWith(alphaComparator)
+            SortMode.MANUAL -> {
+                val byId = entries.associateBy { it.id }
+                val seen = mutableSetOf<String>()
+                val ordered = ArrayList<CatalogEntry>(entries.size)
+                for (id in manualOrder) {
+                    val entry = byId[id]
+                    if (entry != null && seen.add(id)) ordered.add(entry)
+                }
+                val remaining = entries.filter { it.id !in seen }.sortedWith(alphaComparator)
+                ordered.addAll(remaining)
+                ordered
+            }
+            SortMode.RECENTLY_LAUNCHED -> entries.sortedWith(Comparator { a, b ->
+                val ta = launchHistory[a.id]?.lastLaunchedAt ?: 0L
+                val tb = launchHistory[b.id]?.lastLaunchedAt ?: 0L
+                val cmp = tb.compareTo(ta)
+                if (cmp != 0) cmp else alphaComparator.compare(a, b)
+            })
+            SortMode.MOST_USED -> entries.sortedWith(Comparator { a, b ->
+                val sa = launchHistory[a.id]
+                val sb = launchHistory[b.id]
+                val countCmp = (sb?.count ?: 0).compareTo(sa?.count ?: 0)
+                if (countCmp != 0) return@Comparator countCmp
+                val timeCmp = (sb?.lastLaunchedAt ?: 0L).compareTo(sa?.lastLaunchedAt ?: 0L)
+                if (timeCmp != 0) timeCmp else alphaComparator.compare(a, b)
+            })
+        }
+    }
+
+    fun filterAndSearch(
+        catalog: List<CatalogEntry>,
+        layout: LayoutState,
+        filter: LibraryFilter,
+        folderId: String?,
+        query: String,
+        locale: Locale = Locale.getDefault()
+    ): List<CatalogEntry> {
+        val visible = catalog.filter { it.id !in layout.hiddenApps }
+        val sorted = if (folderId != null) {
+            val folder = layout.folders.firstOrNull { it.id == folderId } ?: return emptyList()
+            val memberSet = folder.apps.toSet()
+            val members = visible.filter { it.id in memberSet }
+            sortEntries(members, folder.sortMode, folder.apps, layout.customLabels, layout.launchHistory, locale)
+        } else {
+            when (filter) {
+                LibraryFilter.ALL -> sortEntries(
+                    visible,
+                    layout.allAppsSort,
+                    layout.allAppsOrder,
+                    layout.customLabels,
+                    layout.launchHistory,
+                    locale
+                )
+                LibraryFilter.RECENTLY_INSTALLED -> {
+                    val collator = Collator.getInstance(locale)
+                    visible.sortedWith(Comparator { a, b ->
+                        val cmp = b.firstInstallTime.compareTo(a.firstInstallTime)
+                        if (cmp != 0) return@Comparator cmp
+                        val labelCmp = collator.compare(
+                            effectiveLabel(a, layout.customLabels),
+                            effectiveLabel(b, layout.customLabels)
+                        )
+                        if (labelCmp != 0) labelCmp else a.id.compareTo(b.id)
+                    })
+                }
+                LibraryFilter.GAMES -> sortEntries(
+                    visible.filter { it.isGame },
+                    layout.allAppsSort,
+                    layout.allAppsOrder,
+                    layout.customLabels,
+                    layout.launchHistory,
+                    locale
+                )
+            }
+        }
+        val trimmed = query.trim().lowercase(locale)
+        if (trimmed.isEmpty()) return sorted
+        return sorted.filter { entry ->
+            effectiveLabel(entry, layout.customLabels).lowercase(locale).contains(trimmed) ||
+                entry.label.lowercase(locale).contains(trimmed) ||
+                entry.packageName.lowercase(locale).contains(trimmed)
+        }
+    }
+}

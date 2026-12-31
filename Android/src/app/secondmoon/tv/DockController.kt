@@ -1,0 +1,371 @@
+package app.secondmoon.tv
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+class DockController(
+    private val context: Context,
+    private val onOpenLibrary: () -> Unit,
+    private val onLaunchApp: (TvApp) -> Unit,
+    private val onAppLongPress: (TvApp) -> Unit,
+    private val onNavigateUp: () -> Unit,
+    private val onSelectionChanged: (String?) -> Unit,
+    private val onMoveCommit: (LayoutState) -> Unit,
+    private val onMoveCancel: (LayoutState) -> Unit
+) {
+    companion object {
+        const val ALL_APPS_ID = "__secondmoon_all_apps__"
+    }
+
+    val titleView: TextView = context.caption("Loading apps…", 17f).apply {
+        gravity = Gravity.CENTER
+        setShadowLayer(8f, 0f, 1f, Color.BLACK)
+        typeface = Typeface.DEFAULT_BOLD
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+    }
+
+    val trayView: FrameLayout = FrameLayout(context).apply {
+        clipToOutline = true
+        background = context.glass(23)
+    }
+
+    private val frostView = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_XY
+        alpha = .58f
+    }
+
+    private val strip = LinearLayout(context).apply {
+        gravity = Gravity.CENTER
+        setPadding(context.dp(14), context.dp(13), context.dp(14), context.dp(13))
+        clipToPadding = false
+    }
+
+    private val scrollView = HorizontalScrollView(context).apply {
+        isFocusable = false
+        isFillViewport = true
+        isHorizontalScrollBarEnabled = false
+        addView(strip, LinearLayout.LayoutParams(-2, -2))
+    }
+
+    private var tileViews = mutableListOf<Pair<String, View>>()
+    private var lastApps = emptyList<TvApp>()
+    private var lastLayout = LayoutState()
+    private var selectedId: String? = null
+    private var motion = true
+    private var lockedAppIds = emptySet<String>()
+    private var movingAppId: String? = null
+    private var preMoveLayout: LayoutState? = null
+    private var draftLayout: LayoutState? = null
+    private var suppressNextClick = false
+
+    init {
+        trayView.addView(frostView)
+        trayView.addView(View(context).apply { background = context.glass(23) })
+        trayView.addView(scrollView, FrameLayout.LayoutParams(-1, -2))
+    }
+
+    fun isMoving(): Boolean = movingAppId != null
+
+    fun hasFocus(): Boolean = strip.hasFocus()
+
+    fun setFrostBitmap(bitmap: android.graphics.Bitmap?) {
+        frostView.setImageBitmap(bitmap)
+    }
+
+    fun setMotion(enabled: Boolean) {
+        motion = enabled
+    }
+
+    fun setLockedApps(ids: Set<String>) {
+        lockedAppIds = ids
+        selectedId?.let { updateCaptionFor(it, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty()) }
+    }
+
+    fun getSelectedId(): String? = selectedId
+
+    fun setSelectedId(id: String?) {
+        selectedId = id
+    }
+
+    fun render(
+        catalog: List<TvApp>,
+        layout: LayoutState,
+        requestFocus: Boolean
+    ) {
+        val activeLayout = draftLayout ?: layout
+        val previousSelected = selectedId
+        val previousVisibleIds = lastApps.map { it.id }
+        val previousIndex = previousSelected?.let { previousVisibleIds.indexOf(it) } ?: -1
+
+        val byId = catalog.associateBy { it.id }
+        val dockApps = activeLayout.resolvedDock(activeLayoutEntries(catalog)).mapNotNull { entry ->
+            byId[entry.id]?.withDisplayName(CatalogLogic.effectiveLabel(entry, activeLayout.customLabels))
+        }
+        lastApps = dockApps
+        lastLayout = layout
+
+        val shouldRestoreFocus = requestFocus || strip.hasFocus()
+        strip.removeAllViews()
+        tileViews.clear()
+
+        val width = (context.resources.displayMetrics.widthPixels - context.dp(96 + 28 + 5 * 12)).coerceAtLeast(context.dp(500))
+        val tileWidth = width / 5
+        val tileHeight = context.dp(86)
+
+        val allAppsTile = buildAllAppsTile()
+        strip.addView(allAppsTile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
+            setMargins(context.dp(6), 0, context.dp(6), 0)
+        })
+        tileViews.add(ALL_APPS_ID to allAppsTile)
+
+        for ((index, app) in dockApps.withIndex()) {
+            val tile = buildAppTile(app, index, dockApps.size)
+            strip.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
+                setMargins(context.dp(6), 0, context.dp(6), 0)
+            })
+            tileViews.add(app.id to tile)
+        }
+
+        val targetId = when {
+            movingAppId != null && dockApps.any { it.id == movingAppId } -> movingAppId!!
+            previousSelected == ALL_APPS_ID -> ALL_APPS_ID
+            previousSelected != null && dockApps.any { it.id == previousSelected } -> previousSelected
+            previousIndex >= 0 && dockApps.isNotEmpty() -> dockApps[previousIndex.coerceAtMost(dockApps.lastIndex)].id
+            dockApps.isNotEmpty() -> dockApps.first().id
+            else -> ALL_APPS_ID
+        }
+        selectedId = targetId
+        updateCaptionFor(targetId, catalog.isEmpty(), layout.hiddenApps.isNotEmpty())
+        if (shouldRestoreFocus) {
+            focusSelected()
+        }
+    }
+
+    fun focusSelected(): Boolean {
+        val target = selectedId?.let { id -> tileViews.firstOrNull { it.first == id }?.second }
+            ?: tileViews.getOrNull(1)?.second
+            ?: tileViews.firstOrNull()?.second
+            ?: return false
+        return target.requestFocus()
+    }
+
+    fun startMove(appId: String) {
+        if (lastApps.none { it.id == appId }) return
+        movingAppId = appId
+        preMoveLayout = lastLayout
+        draftLayout = lastLayout
+        selectedId = appId
+        render(lastCatalogPlaceholder(), lastLayout, requestFocus = true)
+    }
+
+    fun cancelMove(): Boolean {
+        val snapshot = preMoveLayout ?: return false
+        movingAppId = null
+        preMoveLayout = null
+        draftLayout = null
+        onMoveCancel(snapshot)
+        return true
+    }
+
+    private fun commitMove() {
+        val committed = draftLayout ?: return
+        movingAppId = null
+        preMoveLayout = null
+        draftLayout = null
+        onMoveCommit(committed)
+    }
+
+    // Track full catalog for live move rerenders.
+    private var fullCatalog = emptyList<TvApp>()
+
+    fun updateCatalogAndRender(catalog: List<TvApp>, layout: LayoutState, requestFocus: Boolean) {
+        fullCatalog = catalog
+        render(catalog, layout, requestFocus)
+    }
+
+    private fun lastCatalogPlaceholder(): List<TvApp> = fullCatalog
+
+    private fun activeLayoutEntries(catalog: List<TvApp>): List<CatalogEntry> = catalog.map { it.entry }
+
+    private fun updateCaptionFor(id: String, catalogEmpty: Boolean, hasHidden: Boolean) {
+        val movingId = movingAppId
+        if (movingId != null) {
+            val movingApp = lastApps.firstOrNull { it.id == movingId }
+            val name = movingApp?.name ?: "App"
+            titleView.text = "Moving $name — Left/Right to move, OK to save, Back to cancel"
+            return
+        }
+        when {
+            id == ALL_APPS_ID && catalogEmpty -> titleView.text = "No TV apps found. Select All apps to refresh."
+            id == ALL_APPS_ID && lastApps.isEmpty() && hasHidden -> titleView.text = "All apps are hidden. Select All apps to restore."
+            id == ALL_APPS_ID -> titleView.text = "All apps"
+            else -> {
+                val app = lastApps.firstOrNull { it.id == id }
+                titleView.text = app?.let {
+                    buildString {
+                        append(it.name)
+                        if (it.entry.mayRequireTouch) append(" · Touch")
+                        if (it.id in lockedAppIds) append(" · Locked")
+                    }
+                } ?: "All apps"
+            }
+        }
+    }
+
+    private fun buildAllAppsTile(): View {
+        val tile = FrameLayout(context).apply {
+            isFocusable = true
+            isClickable = true
+            contentDescription = "All apps"
+            clipToOutline = true
+            background = context.glass(11)
+            val label = context.caption("All apps", 15f).apply {
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(label, FrameLayout.LayoutParams(-1, -1))
+            setOnFocusChangeListener { _, focused ->
+                foreground = if (focused) GradientDrawable().apply {
+                    cornerRadius = context.dp(11).toFloat()
+                    setStroke(context.dp(3), 0xffffb853.toInt())
+                } else null
+                val scale = if (focused) 1.07f else 1f
+                animate().cancel()
+                if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    animate().scaleX(scale).scaleY(scale).setDuration(125).start()
+                } else {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                if (focused) {
+                    selectedId = ALL_APPS_ID
+                    onSelectionChanged(ALL_APPS_ID)
+                    updateCaptionFor(ALL_APPS_ID, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
+                }
+            }
+            setOnClickListener {
+                if (movingAppId != null) {
+                    commitMove()
+                } else {
+                    onOpenLibrary()
+                }
+            }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> true // Stop at left end.
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (tileViews.size > 1) {
+                            tileViews[1].second.requestFocus()
+                        }
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (movingAppId != null) true else {
+                            onNavigateUp()
+                            true
+                        }
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> true
+                    else -> false
+                }
+            }
+        }
+        return tile
+    }
+
+    private fun buildAppTile(app: TvApp, index: Int, totalApps: Int): View {
+        return AppTile(context, app).apply {
+            setOnFocusChangeListener { _, focused ->
+                highlight(focused, motion)
+                if (focused) {
+                    selectedId = app.id
+                    onSelectionChanged(app.id)
+                    updateCaptionFor(app.id, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
+                }
+            }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                    (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                ) {
+                    suppressNextClick = false
+                }
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                if (movingAppId != null) {
+                    return@setOnKeyListener handleMoveKey(keyCode)
+                }
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        tileViews[index].second.requestFocus() // index is offset by All apps at 0.
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (index < totalApps - 1) {
+                            tileViews[index + 2].second.requestFocus()
+                        }
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        onNavigateUp()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> true
+                    else -> false
+                }
+            }
+            setOnLongClickListener {
+                suppressNextClick = true
+                if (movingAppId == null) {
+                    onAppLongPress(app)
+                }
+                true
+            }
+            setOnClickListener {
+                if (suppressNextClick) {
+                    suppressNextClick = false
+                    return@setOnClickListener
+                }
+                if (movingAppId != null) {
+                    commitMove()
+                } else {
+                    onLaunchApp(app)
+                }
+            }
+        }
+    }
+
+    private fun handleMoveKey(keyCode: Int): Boolean {
+        val id = movingAppId ?: return false
+        val current = draftLayout ?: return false
+        val visibleIds = lastApps.map { it.id }
+        return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                draftLayout = current.movePin(id, -1, visibleIds)
+                render(fullCatalog, lastLayout, requestFocus = true)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                draftLayout = current.movePin(id, +1, visibleIds)
+                render(fullCatalog, lastLayout, requestFocus = true)
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                commitMove()
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true
+            else -> false
+        }
+    }
+}
