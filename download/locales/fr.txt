@@ -1,0 +1,23 @@
+Lanceur Android TV avec désert animé
+Un lanceur libre et gratuit pour Android TV et Google TV. Retrouvez vos applications sur un dock translucide devant une éclipse et des dunes animées. Sans pub ni compte.
+Télécharger l’APK
+Installation
+Guide technique
+Aperçu
+Second Moon sur Android TV avec les paramètres sélectionnés dans le dock
+Installer sur le téléviseur
+Saisissez secondmoon.pages.dev/SecondMoon.apk dans un outil de téléchargement sur la TV ou transférez le fichier signé par USB. Ouvrez l’APK dans un gestionnaire de fichiers. Si Android le demande, autorisez cette source, puis confirmez l’installation.
+Ouvrez Second Moon depuis vos applications. Le bouton Accueil conserve son rôle habituel. Pour supprimer le lanceur, ouvrez les paramètres Android TV, puis Applications, Second Moon et Désinstaller.
+Utiliser la télécommande
+Naviguez avec les flèches gauche et droite. La vignette sélectionnée grandit et se borde d’ambre. Appuyez sur OK pour lancer l’application et sur Haut pour accéder à All apps ou Settings. Retour ferme la grille. L’interface est en anglais.
+Seules les applications prévues pour la TV apparaissent. Si une application manque, choisissez Settings → Refresh apps. Les applications réservées aux téléphones peuvent nécessiter un écran tactile.
+Comment le désert prend-il vie ?
+Android dessine les grains de sable, la brume et les reflets sur un panorama local, sans flux vidéo. Choisissez Settings → Turn off motion pour figer le décor. Votre choix est mémorisé.
+Mises à jour et confidentialité
+À chaque démarrage, le lanceur consulte la version disponible en HTTPS et télécharge la mise à jour en arrière-plan. Sélectionnez Update available, puis Install et confirmez dans Android. Si nécessaire, autorisez Second Moon à installer des applications, puis revenez au lanceur.
+La liste des applications reste sur la TV. Aucun outil d’analyse n’est intégré. Cloudflare héberge les téléchargements et le manifeste. Le lancement fonctionne hors ligne. Le lanceur vérifie la taille, le SHA-256, le nom du paquet, la version et la signature.
+Compiler et contribuer
+Utilisez JDK 21, Kotlin et le SDK Android 36. La commande ci-dessous crée un APK de développement avec une clé distincte. Utilisez un appareil de test. Le code Kotlin sépare la détection des applications, le dock, le décor et les mises à jour.
+Cette version s’ouvre depuis l’accueil existant. Les favoris, le tri manuel et le remplacement facultatif de l’accueil sont prévus. Pour signaler un problème, précisez le modèle, la version Android et les touches utilisées.
+Code source
+Feuille de route

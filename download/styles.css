@@ -1,0 +1,39 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #100d0b; color: #fff3e0; font: 17px/1.6 system-ui, sans-serif }
+header, main, footer { width: min(91%, 1320px); margin: auto }
+header, nav, article, section { display: flex; align-items: center; gap: 2rem }
+header { justify-content: space-between; padding: 1.65rem 0; border-bottom: 1px solid #49372b }
+a { color: #ffce93; text-decoration: none; text-underline-offset: .3em }
+a:hover { text-decoration: underline }
+a:focus-visible { outline: 3px solid #ffbd72; outline-offset: 5px }
+.brand { font-size: 15px; letter-spacing: .24em; font-weight: 650; color: #fff0dc }
+.brand::before { content: ""; display: inline-block; vertical-align: middle; width: 25px; height: 25px; border-radius: 50%; box-shadow: inset 6px 1px #ffc378; margin-right: 10px }
+nav { font-size: .9rem; flex-wrap: wrap }
+nav a { min-height: 44px; display: inline-flex; align-items: center }
+article { padding: clamp(42px, 6vw, 95px) 0; gap: 5% }
+article > div { flex: 1; min-width: 0 }
+article > a { width: 56%; display: block }
+img { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: 0 17px 80px #ec651326, 0 0 0 1px #ffcf982e }
+small, footer { font-size: .78rem; color: #e8a769; letter-spacing: .12em; text-transform: uppercase }
+h1, h2 { font-weight: 550; margin: .55em 0; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance }
+h1 { font-size: clamp(2rem, 3.55vw, 3.6rem) }
+h2 { font-size: clamp(1.55rem, 2.4vw, 2rem); width: 35%; flex: none; margin: 0 }
+p { color: #d3c5b9; margin: 0 0 1em; overflow-wrap: anywhere }
+p:last-child { margin-bottom: 0 }
+.download { display: inline-block; background: #ffcb89; color: #281608; padding: 13px 23px; margin-top: 10px; font-weight: 650; border-radius: 6px }
+aside { color: #c6b6a8; font-size: .82rem; margin-top: 12px }
+.langs { padding: .8rem 0; border-top: 1px solid #49372b }
+[aria-current="page"] { color: white; text-decoration: underline }
+section { padding: 3rem 0; border-top: 1px solid #49372b; gap: 10%; align-items: flex-start }
+section > div { min-width: 0; max-width: 66ch }
+pre, code { white-space: pre-wrap; overflow-wrap: anywhere; color: #ffd9a3; font-size: .92rem }
+footer { border-top: 1px solid #49372b; padding: 2rem 0 }
+@media (max-width: 850px) {
+  header, article, section { flex-direction: column; align-items: stretch; gap: 1.4rem }
+  header { gap: .4rem; padding: 1.3rem 0 .45rem }
+  nav { gap: 0 1.15rem }
+  article { padding: 2rem 0 }
+  article > a, h2 { width: 100% }
+  h1 { font-size: clamp(2rem, 7vw, 2.9rem) }
+  section { padding: 2rem 0 }
+}
