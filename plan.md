@@ -20,7 +20,7 @@ Start each task from the latest `origin/muadib`. The repository root is the dire
 
 ### Where to start
 
-**Next up is v0.5 (Control Center) and v0.6 (Default Home).** v0.2 app library management, v0.3 privacy locks, and v0.4 scenes/glass/themes are implemented with JVM tests and Android TV emulator verification. The table below describes planned scope.
+**Next up is v0.6 (Default Home and recovery).** v0.2 app library management, v0.3 privacy locks, v0.4 scenes/glass/themes, and v0.5 Control Center are implemented with JVM tests and Android TV emulator verification. The table below describes planned scope.
 
 | Milestone | Outcome |
 | --- | --- |
@@ -164,9 +164,9 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 Follow the [v0.5 implementation plan](docs/control-center.md) for the remote flow, device support, privacy rules, delivery order and acceptance tests.
 
-- [ ] Open a compact right-side panel from the top controls. Keep launcher settings, system settings and update status reachable. Return focus to the opener on Back.
-- [ ] Detect Wi-Fi, Ethernet, Bluetooth accessories, audio output, display settings, HDMI inputs, sleep timer, screensaver and Do Not Disturb support separately. Use available system panels. Hide unsupported actions and handle denied requests without losing focus.
-- [ ] Offer a startup destination where supported. Default to the dock. Fall back safely if the chosen app is unavailable and honor locks without creating an automatic relaunch loop.
+- [x] Open a compact right-side panel from the top controls. Keep launcher settings, system settings and update status reachable. Return focus to the opener on Back.
+- [x] Detect Wi-Fi, Ethernet, Bluetooth accessories, audio output, display settings, HDMI inputs, sleep timer, screensaver and Do Not Disturb support separately. Use available system panels. Hide unsupported actions and handle denied requests without losing focus.
+- [x] Offer a startup destination where supported. Default to the dock. Fall back safely if the chosen app is unavailable and honor locks without creating an automatic relaunch loop.
 
 **Pass when** a stick with no HDMI inputs and a TV with selectable inputs both expose working controls. Test denied access, offline status and returning from device settings.
 
