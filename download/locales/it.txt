@@ -1,0 +1,23 @@
+Launcher Android TV con deserto animato
+Un launcher gratuito e open source per Android TV e Google TV. Le app in una barra traslucida davanti alle dune e a un’eclissi. Senza pubblicità né account.
+Scarica APK
+Installazione
+Guida tecnica
+Anteprima
+Downstage su Android TV con Impostazioni selezionato nella barra
+Installare sulla TV
+Inserisci dwnstage.pages.dev/Downstage.apk in un gestore di download per TV oppure trasferisci il file firmato via USB. Apri l’APK con un gestore di file. Se Android lo richiede, autorizza questa origine e conferma l’installazione.
+Apri Downstage dalle app della TV. Il tasto Home conserva la funzione originale. Per rimuovere l’app, apri le impostazioni di Android TV e scegli App, Downstage e Disinstalla.
+Usare il telecomando
+Spostati con le frecce destra e sinistra. La selezione si ingrandisce e mostra un bordo ambrato. Premi OK per aprire un’app e Su per raggiungere All apps o Settings. Indietro chiude la griglia. L’interfaccia è in inglese.
+Sono visibili solo le app avviabili su TV. Se ne manca una, scegli Settings → Refresh apps. Le app per soli telefoni possono richiedere un touchscreen.
+Come si anima il deserto?
+Android disegna sabbia, foschia e riflessi in movimento su un panorama locale, senza video in streaming. Scegli Settings → Turn off motion per fermare l’animazione. La scelta viene salvata.
+Aggiornamenti e privacy
+A ogni avvio Downstage controlla la versione tramite HTTPS e scarica gli aggiornamenti in background. Scegli Update available, poi Install e conferma in Android. Se necessario, consenti a Downstage di installare app e torna al launcher.
+L’elenco delle app resta sulla TV. Non sono presenti strumenti di analisi. Cloudflare distribuisce i file e il manifesto. Puoi avviare le app offline. Vengono controllati dimensione, SHA-256, pacchetto, versione e firma.
+Compilare e contribuire
+Usa JDK 21, Kotlin e Android SDK 36. Il comando seguente crea un APK di sviluppo con una chiave separata. Usa un dispositivo di prova. Il codice Kotlin separa il catalogo, i controlli, lo scenario e gli aggiornamenti.
+L’anteprima si apre dalla schermata Home esistente. Sono previsti preferiti, ordine manuale e sostituzione facoltativa della Home. Per segnalare un problema indica modello, versione di Android e sequenza dei tasti.
+Codice sorgente
+Piano di sviluppo

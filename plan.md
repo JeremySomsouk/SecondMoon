@@ -2,6 +2,14 @@
 
 A native Android TV launcher that keeps your favorite apps one click away.
 
+## Release policy
+
+**v1.0.0 is the first public release.** Every 0.x milestone is for local development and private testing. Build installable APKs for validation, keep them out of Git and do not publish release tags, GitHub Releases, APKs, update manifests or the download site. This includes public Cloudflare preview URLs. The source branch can be shared with contributors.
+
+Use `./scripts/publish-release.sh --prepare` for a local site preview with the release key. Contributors without the key can build a development APK and follow the README to preview the pages. The Cloudflare Pages project `dwnstage` is reserved. The public update feed stays empty until launch. Keep startup checks asynchronous and silent when the endpoint is unavailable.
+
+At v1.0.0, complete the checklist below, review all six translations, replace preview wording with tested capabilities, verify the signing certificate and publish the site, signed APK and manifest together. Use an explicit release action. A build or branch push must never deploy.
+
 ## Start here
 
 Work from `feat/first-tv-preview` until the preview lands on the default branch. The repository root is the directory containing this file, `Android/` and `scripts/`. Check the current tree before taking a task. Each agent should use a separate branch or worktree. Keep shared activity wiring in one change at a time.
@@ -58,14 +66,14 @@ If there are no pins, keep All apps usable. If the catalog is empty, offer Refre
 
 ## Implementation choices
 
-- **Native Kotlin, Android Views, one app module.** Start with a single activity, a bounded dock and a native grid. Consider recycling views if profiling shows large catalogs need it. Use the platform focus system inside each area and explicit transitions between areas. Avoid a custom renderer and continuous redraws.
+- **Native Kotlin, Android Views, one app module.** Start with a single activity, a bounded dock and a native grid. Consider recycling views if profiling shows large catalogs need it. Use the platform focus system inside each area and explicit transitions between areas. Keep animation work confined to the scene and stop redraws when motion is disabled or the launcher is in the background.
 - **Proposed baseline** is Android TV 8.0 (API 26) and newer, including Google TV. Verify the oldest intended device before fixing the minimum. Document the SDK, Kotlin and JDK versions used for release builds.
 - **Separate installed apps from user choices.** Query Android for the current catalog. Store ordered pins, hidden components and appearance choices locally. Identify launch targets by component, never by label or grid position. Keep the current surface, selected component and scroll anchor in saved UI state.
 - **Keep the launch path local.** No account, telemetry or privileged service. Check https://dwnstage.pages.dev/latest.json on every startup in the background. Automatically download newer builds from /Downstage.apk and verify size, SHA-256, package, version and signing certificate. Android handles installation confirmation. Load labels first, decode artwork off the UI thread at display size and bound the memory cache. Use a dark translucent backing for legibility on bright pictures. Keep live blur out of the first release.
 
-## Release milestones
+## Development milestones
 
-Treat each checkbox as a small change that can be reviewed independently. Finish each milestone with an installable APK and its remote test before moving on.
+Treat each checkbox as a small change that can be reviewed independently. Finish each milestone with a local installable APK and its remote test. Keep all 0.x builds private.
 
 ### v0.1 · Open an installed app
 
@@ -104,7 +112,7 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 - [ ] Sign the v0.4 test build and v1.0 candidate with the same release key. Test an upgrade with a populated dock. Verify preferences survive, bad wallpaper data falls back safely and a denied settings action returns focus.
 - [ ] Complete the device and performance checks below. Use Downstage as the daily launcher for a week. Fix focus loss, unintended launches, startup failures and recovery problems before tagging.
-- [ ] Publish a signed APK with checksum, release notes, screenshots, install and rollback instructions, and a tested-device table. Keep the signing key outside Git and retain a secure backup for upgrades.
+- [ ] Verify the production links, update feed and localized documentation against the final feature list. Publish the first public website and a signed APK with checksum, release notes, screenshots, install and rollback instructions, and a tested-device table. Keep the signing key outside Git and retain a secure backup for upgrades.
 
 **Pass when** a second person can install, customize, use and remove Downstage using the documented steps.
 

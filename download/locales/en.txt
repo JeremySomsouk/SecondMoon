@@ -1,0 +1,23 @@
+Android TV launcher with an animated desert
+A free, open-source app launcher for Android TV and Google TV. Browse installed apps in a glass dock over drifting sand and an eclipse. No ads or account.
+Download APK
+Installation
+Developer guide
+Preview
+Downstage on Android TV with the Settings app selected in the glass dock
+Install on your TV
+Enter dwnstage.pages.dev/Downstage.apk in a TV downloader, or transfer the signed file by USB. Open the APK with a file manager. Allow that source to install apps if Android asks, then confirm Install.
+Open Downstage from your TV’s apps. The preview leaves the original Home button in place. To remove it, open Android TV settings, select Apps, then Downstage and Uninstall.
+Use the remote
+Move left or right to browse. The focused banner grows and gains an amber outline. Press OK to launch. Press Up to reach All apps or Settings. Back closes the grid. The app interface is in English.
+Only apps with a TV launch activity appear. If a new app is missing, choose Settings → Refresh apps. Phone-only apps may need touch input and stay hidden.
+How does the wallpaper move?
+Native Android drawing adds windblown grains, haze and moving light to a local panorama. No video stream is required. Choose Settings → Turn off motion for a still background. The app remembers your choice.
+Updates and privacy
+Each start checks the release manifest over HTTPS. A newer APK downloads in the background. Select Update available, then Install and confirm in Android. If needed, allow Downstage to install apps and return to it.
+The app list stays on the TV. There is no analytics SDK. Cloudflare serves downloads and update requests. You can still open local apps offline. The updater verifies size, SHA-256, package, version and signer.
+Build and extend
+Use JDK 21, Kotlin and Android SDK 36. Run the command below for a development APK with a separate signing key. Use a test device. The native Kotlin source separates app discovery, glass controls, the desert scene and updates.
+The preview launches apps from the existing home screen. Pinning, manual sorting and optional default Home support are planned. For a bug report, include the TV model, Android version and remote steps.
+Source code
+Roadmap

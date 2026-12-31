@@ -1,0 +1,23 @@
+Lanzador para Android TV con desierto animado
+Un lanzador gratuito y de código abierto para Android TV y Google TV. Tus aplicaciones en una barra translúcida sobre dunas animadas y un eclipse. Sin anuncios ni cuentas.
+Descargar APK
+Instalación
+Guía técnica
+Versión preliminar
+Downstage en Android TV con Ajustes seleccionado en la barra inferior
+Instalar en el televisor
+Escribe dwnstage.pages.dev/Downstage.apk en un gestor de descargas para TV o transfiere el archivo firmado por USB. Abre el APK con un explorador de archivos. Si Android lo pide, permite las instalaciones desde esa fuente y confirma.
+Abre Downstage desde tus aplicaciones. El botón de inicio conserva su función. Para quitar la aplicación, abre los ajustes de Android TV y selecciona Aplicaciones, Downstage y Desinstalar.
+Usar el mando
+Pulsa izquierda o derecha para navegar. El elemento seleccionado se amplía y muestra un borde ámbar. Pulsa OK para abrirlo y arriba para acceder a All apps o Settings. Atrás cierra la cuadrícula. La interfaz está en inglés.
+Solo aparecen aplicaciones con acceso para TV. Si falta alguna, elige Settings → Refresh apps. Las aplicaciones exclusivas para móviles pueden requerir una pantalla táctil.
+¿Cómo se anima el desierto?
+Android dibuja granos de arena, bruma y reflejos en movimiento sobre un paisaje local. No requiere vídeo en línea. Elige Settings → Turn off motion para detener la animación. Se guarda tu elección.
+Actualizaciones y privacidad
+Al iniciar, Downstage consulta la versión por HTTPS y descarga las novedades en segundo plano. Elige Update available, luego Install y confirma en Android. Si es necesario, permite que Downstage instale aplicaciones y vuelve al lanzador.
+La lista de aplicaciones se queda en el televisor. No hay analítica integrada. Cloudflare sirve las descargas y el manifiesto. Puedes abrir aplicaciones sin conexión. Se verifican el tamaño, SHA-256, paquete, versión y firma.
+Compilar y colaborar
+Utiliza JDK 21, Kotlin y el SDK de Android 36. El comando siguiente genera un APK de desarrollo con una clave independiente. Usa un dispositivo de prueba. El código Kotlin separa el catálogo, los controles, el paisaje y las actualizaciones.
+La versión preliminar se abre desde el inicio actual. Están previstos los favoritos, el orden manual y la opción de sustituir la pantalla de inicio. Al informar de un error, incluye modelo, versión de Android y pasos con el mando.
+Código fuente
+Hoja de ruta

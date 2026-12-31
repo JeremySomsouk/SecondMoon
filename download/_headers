@@ -1,0 +1,10 @@
+/*
+  Cache-Control: no-store
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+/latest.json
+  X-Robots-Tag: noindex
+/Downstage.apk
+  X-Robots-Tag: noindex
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="Downstage.apk"
