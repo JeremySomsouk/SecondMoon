@@ -44,11 +44,11 @@ object AppActions {
 
         if (!layoutBlocked) {
             if (layout.isPinned(app.id)) {
-                options.add("Unpin from dock" to {
+                options.add(activity.getString(R.string.app_action_unpin) to {
                     callbacks.onUpdateLayout { it.unpinApp(app.id) }
                 })
             } else {
-                options.add("Pin to dock" to {
+                options.add(activity.getString(R.string.app_action_pin) to {
                     val availableIds = catalog.mapTo(mutableSetOf()) { it.id }
                     when (val result = layout.pinApp(app.id, availableIds)) {
                         is PinResult.Updated -> callbacks.onUpdateLayout { result.state }
@@ -58,50 +58,51 @@ object AppActions {
             }
 
             if (surface == AppSurface.DOCK || surface == AppSurface.ALL_APPS || surface == AppSurface.FOLDER) {
-                options.add("Move" to {
+                options.add(activity.getString(R.string.app_action_move) to {
                     callbacks.onStartMove(app, surface, folderId)
                 })
             }
 
             if (surface == AppSurface.FOLDER && folderId != null) {
-                val folderName = layout.folders.firstOrNull { it.id == folderId }?.name ?: "folder"
-                options.add("Remove from $folderName" to {
+                val folderName = layout.folders.firstOrNull { it.id == folderId }?.name
+                    ?: activity.getString(R.string.app_action_folder_fallback)
+                options.add(activity.getString(R.string.app_action_remove_from_folder, folderName) to {
                     callbacks.onUpdateLayout { it.removeAppFromFolder(folderId, app.id) }
                 })
             }
 
-            options.add("Add to folder…" to {
+            options.add(activity.getString(R.string.app_action_add_to_folder) to {
                 showAddToFolderDialog(activity, app, layout, callbacks)
             })
 
-            options.add("Rename" to {
+            options.add(activity.getString(R.string.app_action_rename) to {
                 showRenameDialog(activity, app, layout, callbacks)
             })
 
             if (canPickArtwork(activity)) {
-                options.add("Change artwork" to {
+                options.add(activity.getString(R.string.app_action_change_artwork) to {
                     callbacks.onPickArtwork(app)
                 })
             }
             if (layout.customArtwork.containsKey(app.id)) {
-                options.add("Clear custom artwork" to {
+                options.add(activity.getString(R.string.app_action_clear_artwork) to {
                     callbacks.onClearArtwork(app)
                 })
             }
 
-            options.add("Assign Sandwalk" to {
+            options.add(activity.getString(R.string.app_action_assign_sandwalk) to {
                 callbacks.onAssignSandwalk(app)
             })
 
-            options.add("Hide app" to {
-                callbacks.onRequirePin(ProtectedAction.MANAGE_HIDDEN_APPS, "Hide $displayName") {
+            options.add(activity.getString(R.string.app_action_hide) to {
+                callbacks.onRequirePin(ProtectedAction.MANAGE_HIDDEN_APPS, activity.getString(R.string.app_action_hide_title, displayName)) {
                     callbacks.onUpdateLayout { it.hideApp(app.id) }
-                    Toast.makeText(activity, "$displayName hidden. Restore in Settings → Manage apps.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.app_action_hidden_toast, displayName), Toast.LENGTH_SHORT).show()
                 }
             })
         }
 
-        val lockLabel = if (privacy.isAppLocked(app.id)) "Unlock app" else "Lock app"
+        val lockLabel = activity.getString(if (privacy.isAppLocked(app.id)) R.string.app_action_unlock else R.string.app_action_lock)
         options.add(lockLabel to {
             callbacks.onToggleAppLock(app)
         })
@@ -111,10 +112,10 @@ object AppActions {
             Uri.parse("package:${app.entry.packageName}")
         )
         if (appInfoIntent.resolveActivity(activity.packageManager) != null) {
-            options.add("App info" to {
-                callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, "Open App info") {
+            options.add(activity.getString(R.string.app_action_info) to {
+                callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, activity.getString(R.string.app_action_open_info_title)) {
                     runCatching { activity.startActivity(appInfoIntent) }
-                        .onFailure { Toast.makeText(activity, "App info unavailable.", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(activity, R.string.app_action_info_unavailable, Toast.LENGTH_SHORT).show() }
                 }
             })
         }
@@ -124,20 +125,20 @@ object AppActions {
             Uri.parse("package:${app.entry.packageName}")
         )
         if (uninstallIntent.resolveActivity(activity.packageManager) != null) {
-            options.add("Uninstall" to {
-                callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, "Uninstall $displayName") {
+            options.add(activity.getString(R.string.app_action_uninstall) to {
+                callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, activity.getString(R.string.app_action_uninstall_title, displayName)) {
                     runCatching { activity.startActivity(uninstallIntent) }
-                        .onFailure { Toast.makeText(activity, "Uninstall unavailable.", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(activity, R.string.app_action_uninstall_unavailable, Toast.LENGTH_SHORT).show() }
                 }
             })
         }
 
-        val dialogTitle = if (layoutBlocked) "$displayName · Layout locked" else displayName
+        val dialogTitle = if (layoutBlocked) activity.getString(R.string.app_action_title_locked, displayName) else displayName
         val labels = options.map { it.first }.toTypedArray()
         AlertDialog.Builder(activity)
             .setTitle(dialogTitle)
             .setItems(labels) { _, index -> options[index].second() }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -151,30 +152,32 @@ object AppActions {
         val layout = layoutProvider()
         val privacy = privacyProvider()
         val hiddenCount = layout.hiddenApps.size
-        val layoutSuffix = if (privacy.isLayoutEditBlocked()) " (Locked)" else ""
+        val blocked = privacy.isLayoutEditBlocked()
+        fun maybeLocked(label: String): String =
+            if (blocked) activity.getString(R.string.app_action_manage_locked_suffix, label) else label
         val items = arrayOf(
-            "App actions…",
-            "Hidden apps ($hiddenCount)",
-            "Folders (${layout.folders.size})$layoutSuffix",
-            "Dock capacity (${layout.dockCapacity})$layoutSuffix",
-            "Grid density (${layout.gridDensity.columns} columns)$layoutSuffix",
-            "Sideloaded apps: ${if (layout.includeSideloaded) "On" else "Off"}$layoutSuffix",
-            "Games category: ${if (layout.showGamesCategory) "On" else "Off"}$layoutSuffix",
-            "Clear launch history$layoutSuffix"
+            activity.getString(R.string.app_action_menu_title),
+            activity.getString(R.string.app_action_hidden_count, hiddenCount),
+            maybeLocked(activity.getString(R.string.folder_count, layout.folders.size)),
+            maybeLocked(activity.getString(R.string.app_action_dock_capacity, layout.dockCapacity)),
+            maybeLocked(activity.getString(R.string.app_action_grid_density, layout.gridDensity.columns)),
+            maybeLocked(activity.getString(R.string.app_action_sideloaded, activity.getString(if (layout.includeSideloaded) R.string.action_on else R.string.action_off))),
+            maybeLocked(activity.getString(R.string.app_action_games_category, activity.getString(if (layout.showGamesCategory) R.string.action_on else R.string.action_off))),
+            maybeLocked(activity.getString(R.string.app_action_clear_history))
         )
         fun guardLayout(action: () -> Unit) {
             if (privacyProvider().isLayoutEditBlocked()) {
-                Toast.makeText(activity, "Layout is locked. Unlock in Settings → Privacy.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
             } else {
                 action()
             }
         }
         AlertDialog.Builder(activity)
-            .setTitle("Manage apps")
+            .setTitle(R.string.app_action_manage_title)
             .setItems(items) { _, choice ->
                 when (choice) {
                     0 -> showPickAppDialog(activity, layoutProvider(), privacyProvider(), catalogProvider(), callbacks)
-                    1 -> callbacks.onRequirePin(ProtectedAction.MANAGE_HIDDEN_APPS, "Manage hidden apps") {
+                    1 -> callbacks.onRequirePin(ProtectedAction.MANAGE_HIDDEN_APPS, activity.getString(R.string.app_action_manage_hidden_title)) {
                         showHiddenAppsDialog(activity, layoutProvider(), catalogProvider(), callbacks)
                     }
                     2 -> guardLayout { showFoldersDialog(activity, layoutProvider(), callbacks) }
@@ -192,7 +195,7 @@ object AppActions {
                     7 -> guardLayout { showClearHistoryDialog(activity, callbacks) }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
@@ -202,20 +205,20 @@ object AppActions {
         callbacks: AppActionCallbacks
     ) {
         val input = EditText(activity).apply {
-            hint = "Folder name"
+            hint = activity.getString(R.string.folder_name_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setSingleLine()
         }
         AlertDialog.Builder(activity)
-            .setTitle("New folder")
+            .setTitle(R.string.folder_new_title)
             .setView(input)
-            .setPositiveButton("Create") { _, _ ->
+            .setPositiveButton(R.string.app_action_create) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) {
                     callbacks.onUpdateLayout { it.createFolder(name, initialAppId) }
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -227,9 +230,9 @@ object AppActions {
     ) {
         if (layout.hiddenApps.isEmpty()) {
             AlertDialog.Builder(activity)
-                .setTitle("Hidden apps")
-                .setMessage("No hidden apps.")
-                .setPositiveButton("OK", null)
+                .setTitle(R.string.app_action_manage_hidden_title)
+                .setMessage(R.string.app_action_no_hidden)
+                .setPositiveButton(R.string.action_ok, null)
                 .show()
             return
         }
@@ -241,21 +244,21 @@ object AppActions {
             val name = app?.let { CatalogLogic.effectiveLabel(it.entry, layout.customLabels) }
                 ?: layout.customLabels[id]
                 ?: id.substringBefore('/')
-            labels.add("Restore $name")
+            labels.add(activity.getString(R.string.app_action_restore_one, name))
         }
-        labels.add("Restore all hidden apps")
+        labels.add(activity.getString(R.string.app_action_restore_all))
         AlertDialog.Builder(activity)
-            .setTitle("Hidden apps")
+            .setTitle(R.string.app_action_manage_hidden_title)
             .setItems(labels.toTypedArray()) { _, index ->
                 if (index == hiddenIds.size) {
                     callbacks.onUpdateLayout { it.restoreAllHidden() }
-                    Toast.makeText(activity, "All hidden apps restored.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, R.string.app_action_all_restored_toast, Toast.LENGTH_SHORT).show()
                 } else {
                     val target = hiddenIds[index]
                     callbacks.onUpdateLayout { it.restoreApp(target) }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
@@ -276,12 +279,12 @@ object AppActions {
                 ?: id.substringBefore('/')
         }.toTypedArray()
         AlertDialog.Builder(activity)
-            .setTitle("Dock is full — replace with $newDisplayName")
+            .setTitle(activity.getString(R.string.app_action_dock_full_replace_title, newDisplayName))
             .setItems(labels) { _, index ->
                 val targetId = targets[index]
                 callbacks.onUpdateLayout { it.replacePin(targetId, newApp.id) }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -293,19 +296,19 @@ object AppActions {
     ) {
         val items = ArrayList<String>(layout.folders.size + 1)
         layout.folders.forEach { items.add(it.name) }
-        items.add("New folder…")
+        items.add(activity.getString(R.string.app_action_new_folder_item))
         AlertDialog.Builder(activity)
-            .setTitle("Add to folder")
+            .setTitle(R.string.app_action_add_folder_title)
             .setItems(items.toTypedArray()) { _, index ->
                 if (index == layout.folders.size) {
                     showCreateFolderDialog(activity, initialAppId = app.id, callbacks = callbacks)
                 } else {
                     val folder = layout.folders[index]
                     callbacks.onUpdateLayout { it.addAppToFolder(folder.id, app.id) }
-                    Toast.makeText(activity, "Added to ${folder.name}.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.app_action_added_to_folder, folder.name), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -322,15 +325,15 @@ object AppActions {
             selectAll()
         }
         AlertDialog.Builder(activity)
-            .setTitle("Rename app")
+            .setTitle(R.string.app_action_rename_app_title)
             .setView(input)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(R.string.action_save) { _, _ ->
                 callbacks.onUpdateLayout { it.setCustomLabel(app.id, input.text.toString()) }
             }
-            .setNeutralButton("Reset") { _, _ ->
+            .setNeutralButton(R.string.action_reset) { _, _ ->
                 callbacks.onUpdateLayout { it.setCustomLabel(app.id, null) }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -343,16 +346,16 @@ object AppActions {
     ) {
         val visible = catalog.filter { it.id !in layout.hiddenApps }
         if (visible.isEmpty()) {
-            Toast.makeText(activity, "No visible apps.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, R.string.app_action_no_visible_apps, Toast.LENGTH_SHORT).show()
             return
         }
         val labels = visible.map { CatalogLogic.effectiveLabel(it.entry, layout.customLabels) }.toTypedArray()
         AlertDialog.Builder(activity)
-            .setTitle("Select app")
+            .setTitle(R.string.app_action_select_app_title)
             .setItems(labels) { _, index ->
                 showAppActions(activity, visible[index], AppSurface.MANAGE, null, layout, privacy, catalog, callbacks)
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
@@ -362,10 +365,10 @@ object AppActions {
         callbacks: AppActionCallbacks
     ) {
         val items = ArrayList<String>(layout.folders.size + 1)
-        layout.folders.forEach { items.add("${it.name} (${it.apps.size})") }
-        items.add("New folder…")
+        layout.folders.forEach { items.add(activity.getString(R.string.app_action_folder_item_count, it.name, it.apps.size)) }
+        items.add(activity.getString(R.string.app_action_new_folder_item))
         AlertDialog.Builder(activity)
-            .setTitle("Folders")
+            .setTitle(R.string.app_action_folders_title)
             .setItems(items.toTypedArray()) { _, index ->
                 if (index == layout.folders.size) {
                     showCreateFolderDialog(activity, callbacks = callbacks)
@@ -373,7 +376,7 @@ object AppActions {
                     showFolderOptionsDialog(activity, layout.folders[index], callbacks)
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
@@ -384,7 +387,7 @@ object AppActions {
     ) {
         AlertDialog.Builder(activity)
             .setTitle(folder.name)
-            .setItems(arrayOf("Rename", "Delete")) { _, choice ->
+            .setItems(arrayOf(activity.getString(R.string.app_action_rename), activity.getString(R.string.action_delete))) { _, choice ->
                 if (choice == 0) {
                     val input = EditText(activity).apply {
                         setText(folder.name)
@@ -393,26 +396,26 @@ object AppActions {
                         selectAll()
                     }
                     AlertDialog.Builder(activity)
-                        .setTitle("Rename folder")
+                        .setTitle(R.string.folder_rename_title)
                         .setView(input)
-                        .setPositiveButton("Save") { _, _ ->
+                        .setPositiveButton(R.string.action_save) { _, _ ->
                             val next = input.text.toString().trim()
                             if (next.isNotEmpty()) callbacks.onUpdateLayout { it.renameFolder(folder.id, next) }
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(R.string.action_cancel, null)
                         .show()
                 } else {
                     AlertDialog.Builder(activity)
-                        .setTitle("Delete ${folder.name}?")
-                        .setMessage("Apps inside will remain in All apps.")
-                        .setPositiveButton("Delete") { _, _ ->
+                        .setTitle(activity.getString(R.string.app_action_delete_folder_title, folder.name))
+                        .setMessage(R.string.app_action_delete_folder_msg)
+                        .setPositiveButton(R.string.action_delete) { _, _ ->
                             callbacks.onUpdateLayout { it.deleteFolder(folder.id) }
                         }
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(R.string.action_cancel, null)
                         .show()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -422,15 +425,15 @@ object AppActions {
         callbacks: AppActionCallbacks
     ) {
         val capacities = (LayoutState.MIN_DOCK_CAPACITY..LayoutState.MAX_DOCK_CAPACITY).toList()
-        val labels = capacities.map { "$it apps" }.toTypedArray()
+        val labels = capacities.map { activity.getString(R.string.app_action_dock_capacity_item, it) }.toTypedArray()
         val checked = (layout.dockCapacity - LayoutState.MIN_DOCK_CAPACITY).coerceIn(0, capacities.lastIndex)
         AlertDialog.Builder(activity)
-            .setTitle("Dock capacity")
+            .setTitle(R.string.app_action_dock_capacity_title)
             .setSingleChoiceItems(labels, checked) { dialog, index ->
                 callbacks.onUpdateLayout { it.setDockCapacity(capacities[index]) }
                 dialog.dismiss()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -440,15 +443,15 @@ object AppActions {
         callbacks: AppActionCallbacks
     ) {
         val densities = GridDensity.values()
-        val labels = densities.map { it.label }.toTypedArray()
+        val labels = densities.map { activity.label(it) }.toTypedArray()
         val checked = densities.indexOf(layout.gridDensity).coerceAtLeast(0)
         AlertDialog.Builder(activity)
-            .setTitle("Grid density")
+            .setTitle(R.string.app_action_grid_density_title)
             .setSingleChoiceItems(labels, checked) { dialog, index ->
                 callbacks.onUpdateLayout { it.setGridDensity(densities[index]) }
                 dialog.dismiss()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
@@ -457,13 +460,13 @@ object AppActions {
         callbacks: AppActionCallbacks
     ) {
         AlertDialog.Builder(activity)
-            .setTitle("Clear launch history?")
-            .setMessage("Resets Recently launched and Most used sorting.")
-            .setPositiveButton("Clear") { _, _ ->
+            .setTitle(R.string.app_action_clear_history_title)
+            .setMessage(R.string.app_action_clear_history_msg)
+            .setPositiveButton(R.string.app_action_clear_action) { _, _ ->
                 callbacks.onUpdateLayout { it.clearLaunchHistory() }
-                Toast.makeText(activity, "Launch history cleared.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, R.string.app_action_history_cleared_toast, Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 

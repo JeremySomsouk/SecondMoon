@@ -20,8 +20,9 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
     </queries>
-    <application android:label="Second Moon" android:theme="@style/SecondMoon"
+    <application android:label="@string/app_name" android:theme="@style/SecondMoon"
         android:icon="@drawable/icon" android:banner="@drawable/banner"
+        android:supportsRtl="true"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <receiver android:name=".InstallResult" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">

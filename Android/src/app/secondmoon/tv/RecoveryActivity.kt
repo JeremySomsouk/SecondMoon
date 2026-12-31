@@ -38,7 +38,7 @@ class RecoveryActivity : Activity() {
         }
 
         val badge = TextView(this).apply {
-            text = "SECOND MOON RECOVERY"
+            text = getString(R.string.recovery_badge)
             textSize = 13f
             letterSpacing = 0.22f
             typeface = Typeface.DEFAULT_BOLD
@@ -48,7 +48,7 @@ class RecoveryActivity : Activity() {
         root.addView(badge, LinearLayout.LayoutParams(dp(720), -2))
 
         val title = TextView(this).apply {
-            text = "Safe recovery mode"
+            text = getString(R.string.recovery_title)
             textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -56,12 +56,10 @@ class RecoveryActivity : Activity() {
         }
         root.addView(title, LinearLayout.LayoutParams(dp(720), -2))
 
-        val description = buildString {
-            append("Second Moon stopped unexpectedly several times during startup. ")
-            if (reasonText != null) {
-                append("Last reason: ").append(reasonText).append(". ")
-            }
-            append("Your app organization and PIN locks remain untouched.")
+        val description = if (reasonText != null) {
+            getString(R.string.recovery_description_with_reason, reasonText)
+        } else {
+            getString(R.string.recovery_description)
         }
         val subtitle = TextView(this).apply {
             text = description
@@ -82,11 +80,11 @@ class RecoveryActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(dp(720), 0, 1f))
 
         val actions = listOf(
-            "Try starting Second Moon" to { restartMain() },
-            "Rollback to last working configuration" to { performRollback() },
-            "Reset appearance to defaults" to { performAppearanceReset() },
-            "Choose original Home app" to { openOriginalHomeSelection() },
-            "Open Android TV settings" to { openSystemSettings() }
+            getString(R.string.recovery_action_restart) to { restartMain() },
+            getString(R.string.recovery_action_rollback) to { performRollback() },
+            getString(R.string.recovery_action_reset_appearance) to { performAppearanceReset() },
+            getString(R.string.recovery_action_choose_home) to { openOriginalHomeSelection() },
+            getString(R.string.recovery_action_android_settings) to { openSystemSettings() }
         )
 
         var firstButton: View? = null
@@ -100,9 +98,9 @@ class RecoveryActivity : Activity() {
 
         val footer = TextView(this).apply {
             text = if (homeRoleHelper.isDefaultHome()) {
-                "Tip: Select “Choose original Home app” to return to your TV’s built-in launcher."
+                getString(R.string.recovery_tip_default_home)
             } else {
-                "Tip: Second Moon is not currently your default Home app."
+                getString(R.string.recovery_tip_not_default)
             }
             textSize = 13f
             setTextColor(Color.rgb(168, 168, 178))
@@ -131,7 +129,17 @@ class RecoveryActivity : Activity() {
             appearanceStore = AppearanceStore(applicationContext),
             startupStore = StartupStore(applicationContext)
         )
-        Toast.makeText(this, plan.summary, Toast.LENGTH_LONG).show()
+        val layoutMsg = when {
+            plan.preservedCurrentLayout -> getString(R.string.recovery_rollback_layout_preserved)
+            plan.layoutOverride != null -> getString(R.string.recovery_rollback_layout_recovered)
+            else -> getString(R.string.recovery_rollback_locks_preserved)
+        }
+        val summary = if (plan.restoredAppearanceFromSnapshot) {
+            getString(R.string.recovery_rollback_restored_with_layout, layoutMsg)
+        } else {
+            getString(R.string.recovery_rollback_reset_with_layout, layoutMsg)
+        }
+        Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
         restartMain()
     }
 
@@ -139,7 +147,7 @@ class RecoveryActivity : Activity() {
         recoveryStore.applyAppearanceReset(AppearanceStore(applicationContext))
         Toast.makeText(
             this,
-            "Appearance reset to safe defaults. App organization and PIN locks preserved.",
+            R.string.recovery_appearance_reset_toast,
             Toast.LENGTH_LONG
         ).show()
         restartMain()
@@ -150,26 +158,22 @@ class RecoveryActivity : Activity() {
             RestoreHomeAction.OpenHomeSettings -> {
                 Toast.makeText(
                     this,
-                    "Select your original TV launcher as the default Home app.",
+                    R.string.recovery_select_original_home_toast,
                     Toast.LENGTH_LONG
                 ).show()
             }
             RestoreHomeAction.OpenSystemSettings -> {
                 AlertDialog.Builder(this)
-                    .setTitle("Restore original Home app")
-                    .setMessage("Open Apps → Default apps → Home app and select your original TV launcher.")
-                    .setPositiveButton("OK", null)
+                    .setTitle(R.string.home_restore_title)
+                    .setMessage(R.string.home_restore_message)
+                    .setPositiveButton(R.string.action_ok, null)
                     .show()
             }
             RestoreHomeAction.ShowManualGuidance -> {
                 AlertDialog.Builder(this)
-                    .setTitle("Home settings unavailable")
-                    .setMessage(
-                        "This device does not expose a Home app picker directly. " +
-                            "Use your TV’s Settings → Apps → Default apps menu to switch launchers, " +
-                            "or uninstall Second Moon if needed."
-                    )
-                    .setPositiveButton("OK", null)
+                    .setTitle(R.string.home_settings_unavailable_title)
+                    .setMessage(R.string.home_settings_unavailable_message)
+                    .setPositiveButton(R.string.action_ok, null)
                     .show()
             }
         }
@@ -177,7 +181,7 @@ class RecoveryActivity : Activity() {
 
     private fun openSystemSettings() {
         if (!homeRoleHelper.launchSystemSettings(this)) {
-            Toast.makeText(this, "Android TV settings unavailable.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.recovery_settings_unavailable, Toast.LENGTH_SHORT).show()
         }
     }
 

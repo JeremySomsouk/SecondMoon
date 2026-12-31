@@ -99,86 +99,86 @@ class DeviceCapabilities(private val context: Context) {
     fun buildRows(
         updateLabel: String?,
         startupSummary: String,
-        homeStatusLabel: String = "Preview"
+        homeStatusLabel: String = context.getString(R.string.action_preview)
     ): List<ControlRow> {
         val networkStatus = readNetworkStatus()
         val inputs = listTvInputs()
         return listOf(
             ControlRow(
                 id = ControlActionId.NETWORK,
-                title = "Network",
-                value = networkStatus.label,
+                title = context.getString(R.string.cc_network),
+                value = context.label(networkStatus),
                 available = resolveNetworkIntent() != null
             ),
             ControlRow(
                 id = ControlActionId.SOUND,
-                title = "Sound",
+                title = context.getString(R.string.cc_sound),
                 value = null,
                 available = resolveFirst(Settings.ACTION_SOUND_SETTINGS) != null
             ),
             ControlRow(
                 id = ControlActionId.BLUETOOTH,
-                title = "Accessories",
+                title = context.getString(R.string.cc_bluetooth),
                 value = null,
                 available = resolveFirst(Settings.ACTION_BLUETOOTH_SETTINGS) != null
             ),
             ControlRow(
                 id = ControlActionId.INPUTS,
-                title = "Inputs",
+                title = context.getString(R.string.cc_inputs),
                 value = if (inputs.isNotEmpty()) "${inputs.size}" else null,
                 available = inputs.isNotEmpty()
             ),
             ControlRow(
                 id = ControlActionId.DISPLAY,
-                title = "Display",
+                title = context.getString(R.string.cc_display),
                 value = null,
                 available = resolveFirst(Settings.ACTION_DISPLAY_SETTINGS) != null
             ),
             ControlRow(
                 id = ControlActionId.SCREENSAVER,
-                title = "Screensaver",
+                title = context.getString(R.string.cc_screensaver),
                 value = null,
                 available = resolveFirst(Settings.ACTION_DREAM_SETTINGS) != null
             ),
             ControlRow(
                 id = ControlActionId.SLEEP_TIMER,
-                title = "Sleep timer",
+                title = context.getString(R.string.cc_sleep_timer),
                 value = null,
                 available = resolveSleepTimerIntent() != null
             ),
             ControlRow(
                 id = ControlActionId.DO_NOT_DISTURB,
-                title = "Do Not Disturb",
+                title = context.getString(R.string.cc_do_not_disturb),
                 value = null,
                 available = resolveZenModeIntent() != null
             ),
             ControlRow(
                 id = ControlActionId.UPDATES,
-                title = "Updates",
+                title = context.getString(R.string.cc_updates),
                 value = updateLabel,
                 available = true
             ),
             ControlRow(
                 id = ControlActionId.STARTUP_DESTINATION,
-                title = "Startup destination",
+                title = context.getString(R.string.cc_startup_destination),
                 value = startupSummary,
                 available = true
             ),
             ControlRow(
                 id = ControlActionId.DEFAULT_HOME,
-                title = "Default Home",
+                title = context.getString(R.string.cc_default_home),
                 value = homeStatusLabel,
                 available = true
             ),
             ControlRow(
                 id = ControlActionId.LAUNCHER_SETTINGS,
-                title = "Second Moon settings",
+                title = context.getString(R.string.cc_launcher_settings),
                 value = null,
                 available = true
             ),
             ControlRow(
                 id = ControlActionId.ANDROID_SETTINGS,
-                title = "Android TV settings",
+                title = context.getString(R.string.cc_android_settings),
                 value = null,
                 available = resolveFirst(Settings.ACTION_SETTINGS) != null
             )

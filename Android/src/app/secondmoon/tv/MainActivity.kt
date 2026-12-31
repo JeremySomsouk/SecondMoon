@@ -19,11 +19,16 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.Toast
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -31,6 +36,8 @@ class MainActivity : Activity() {
         private const val REQUEST_PICK_ARTWORK = 2001
         private const val REQUEST_PICK_WALLPAPER = 2002
         private const val REQUEST_HOME_ROLE = 2003
+        private const val REQUEST_EXPORT_BACKUP = 2004
+        private const val REQUEST_IMPORT_BACKUP = 2005
         private const val STATE_SELECTED = "selected"
         private const val STATE_LIBRARY_OPEN = "library_open"
         private const val STATE_FOLDER_ID = "folder_id"
@@ -51,6 +58,20 @@ class MainActivity : Activity() {
     private val recoveryStore by lazy { RecoveryStore(applicationContext) }
     private val homeRoleHelper by lazy { HomeRoleHelper(applicationContext) }
     private val deviceCapabilities by lazy { DeviceCapabilities(applicationContext) }
+    private val backupManager by lazy {
+        BackupManager(
+            layoutStore = layoutStore,
+            appearanceStore = appearanceStore,
+            startupStore = startupStore,
+            loadSandwalk = { SandwalkLogic.toBackupRoutesMap(sandwalkStore.load()) },
+            saveSandwalk = { routesMap ->
+                val updated = SandwalkLogic.applyBackupRoutesMap(sandwalkStore.load(), routesMap)
+                    ?: return@BackupManager false
+                sandwalkStore.save(updated)
+            },
+            appVersionProvider = { updater.currentVersion }
+        )
+    }
     private val startupCoordinator = StartupCoordinator()
     private var receiverRegistered = false
     private var exitedToRecovery = false
@@ -68,11 +89,11 @@ class MainActivity : Activity() {
     }
     private val updater by lazy {
         AppUpdater(this) { ready ->
-            settings.text = if (ready) "Update available" else "Settings"
+            settings.text = getString(if (ready) R.string.header_update_available else R.string.dock_settings)
             if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
         }
     }
-    private val settings by lazy { control("Settings") { openControlCenter() } }
+    private val settings by lazy { control(getString(R.string.dock_settings)) { openControlCenter() } }
 
     private lateinit var wallpaperView: ImageView
     private lateinit var dimmingView: View
@@ -110,7 +131,7 @@ class MainActivity : Activity() {
 
         override fun onStartMove(app: TvApp, surface: AppSurface, folderId: String?) {
             if (privacy.isLayoutEditBlocked()) {
-                Toast.makeText(this@MainActivity, "Layout is locked. Unlock in Settings → Privacy.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
                 return
             }
             when (surface) {
@@ -132,7 +153,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             runCatching { startActivityForResult(intent, REQUEST_PICK_ARTWORK) }.onFailure {
                 pendingArtworkAppId = null
-                Toast.makeText(this@MainActivity, "Image picker unavailable.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, R.string.main_image_picker_unavailable, Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -154,18 +175,18 @@ class MainActivity : Activity() {
 
         override fun onToggleAppLock(app: TvApp) {
             if (!privacy.hasPin) {
-                PinDialog.promptSetPin(this@MainActivity, "Set PIN to lock apps", onPinCreated = { pin ->
+                PinDialog.promptSetPin(this@MainActivity, getString(R.string.main_pin_set_to_lock), onPinCreated = { pin ->
                     applyPrivacyUpdate(privacy.setPin(pin).lockApp(app.id))
-                    Toast.makeText(this@MainActivity, "${app.name} locked.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.main_app_locked_toast, app.name), Toast.LENGTH_SHORT).show()
                 })
                 return
             }
             val currentlyLocked = privacy.isAppLocked(app.id)
-            val promptTitle = if (currentlyLocked) "Unlock ${app.name}" else "Lock ${app.name}"
+            val promptTitle = getString(if (currentlyLocked) R.string.main_unlock_app_title else R.string.main_lock_app_title, app.name)
             requirePin(ProtectedAction.CHANGE_LOCKS, promptTitle) {
                 val next = if (currentlyLocked) privacy.unlockApp(app.id) else privacy.lockApp(app.id)
                 applyPrivacyUpdate(next)
-                val msg = if (currentlyLocked) "${app.name} unlocked." else "${app.name} locked."
+                val msg = getString(if (currentlyLocked) R.string.main_app_unlocked_toast else R.string.main_app_locked_toast, app.name)
                 Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
             }
         }
@@ -219,6 +240,7 @@ class MainActivity : Activity() {
                 idleController.setObscured(true)
                 scene.animateWind(false)
                 library.open(apps, layout)
+                updateBackgroundFocusability()
             },
             onLaunchApp = { app -> launchApp(app) },
             onAppLongPress = { app -> showAppActions(app, AppSurface.DOCK, null) },
@@ -238,14 +260,14 @@ class MainActivity : Activity() {
             onAppLongPress = { app, surface, folderId -> showAppActions(app, surface, folderId) },
             onCreateFolder = {
                 if (privacy.isLayoutEditBlocked()) {
-                    Toast.makeText(this, "Layout is locked. Unlock in Settings → Privacy.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
                 } else {
                     AppActions.showCreateFolderDialog(this, callbacks = actionCallbacks)
                 }
             },
             onChangeSort = { folderId, nextSort ->
                 if (privacy.isLayoutEditBlocked()) {
-                    Toast.makeText(this, "Layout is locked. Unlock in Settings → Privacy.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
                 } else {
                     val updated = if (folderId != null) {
                         layout.setFolderSort(folderId, nextSort)
@@ -259,7 +281,7 @@ class MainActivity : Activity() {
             onMoveCancel = { previous -> applyLayoutUpdate(previous, persist = false) },
             onRefreshCatalog = { refresh(invalidateAll = true, targetPackage = null) },
             onRestoreHidden = {
-                requirePin(ProtectedAction.MANAGE_HIDDEN_APPS, "Restore hidden apps") {
+                requirePin(ProtectedAction.MANAGE_HIDDEN_APPS, getString(R.string.library_restore_hidden)) {
                     applyLayoutUpdate(layout.restoreAllHidden(), persist = true)
                 }
             },
@@ -268,6 +290,7 @@ class MainActivity : Activity() {
                 openControlCenter()
             },
             onClose = {
+                updateBackgroundFocusability()
                 idleController.setObscured(controlCenter.isOpen() || sandwalk.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !controlCenter.isOpen() && !sandwalk.isOpen() && idleController.canRenderScene())
                 dock.focusSelected()
@@ -284,7 +307,7 @@ class MainActivity : Activity() {
             capabilities = deviceCapabilities,
             updateLabelProvider = { updater.actionLabel },
             startupPreferenceProvider = { startupPreference },
-            homeStatusProvider = { HomeSelectionLogic.statusLabel(homeRoleHelper.probe()) },
+            homeStatusProvider = { homeStatusLabel(homeRoleHelper.probe()) },
             catalogProvider = { apps },
             layoutProvider = { layout },
             onStartupPreferenceChanged = { next ->
@@ -298,6 +321,7 @@ class MainActivity : Activity() {
             onRequirePin = { action, title, onAuthorized -> requirePin(action, title, onAuthorized) },
             onClose = {
                 headerView.visibility = View.VISIBLE
+                updateBackgroundFocusability()
                 idleController.setObscured(library.isOpen() || sandwalk.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && !sandwalk.isOpen() && idleController.canRenderScene())
                 if (returnToLibraryFromControlCenter && library.isOpen()) {
@@ -318,11 +342,12 @@ class MainActivity : Activity() {
             privacyProvider = { privacy },
             onLaunchComponent = { route, componentId -> launchFromSandwalk(route, componentId) },
             onOpenManagement = { firstDir ->
-                guardSandwalkEdit("Edit Sandwalk shortcuts") {
+                guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
                     showSandwalkEditor(firstDir)
                 }
             },
             onClose = {
+                updateBackgroundFocusability()
                 idleController.setObscured(library.isOpen() || controlCenter.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen() && idleController.canRenderScene())
                 dockIdBeforeSandwalk?.let { dock.setSelectedId(it) }
@@ -348,20 +373,20 @@ class MainActivity : Activity() {
             )
         })
 
-        brandLabel = caption("SECOND MOON", 16f).apply {
+        brandLabel = caption(getString(R.string.brand_label), 16f).apply {
             letterSpacing = .26f
             typeface = Typeface.DEFAULT_BOLD
         }
         clockView = TextClock(this@MainActivity).apply {
             textSize = 21f
             setTextColor(0xffffefdc.toInt())
-            setPadding(dp(20), 0, 0, 0)
+            setPaddingRelative(dp(20), 0, 0, 0)
             setShadowLayer(5f, 0f, 2f, Color.BLACK)
         }
         headerView = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(brandLabel, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(settings, LinearLayout.LayoutParams(-2, dp(40)))
+            addView(settings, LinearLayout.LayoutParams(-2, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clockView)
         }
         settings.setOnKeyListener { _, keyCode, event ->
@@ -382,10 +407,11 @@ class MainActivity : Activity() {
                 bottomMargin = dp(33)
             }
         )
+        dock.titleView.minimumHeight = dp(38)
         root.addView(
             dock.titleView,
-            FrameLayout.LayoutParams(width, dp(38), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(147)
+            FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(149)
             }
         )
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
@@ -453,6 +479,7 @@ class MainActivity : Activity() {
                 dockIdBeforeSandwalk = null
                 sandwalk.discardAndClose()
                 restoreId?.let { dock.setSelectedId(it) }
+                updateBackgroundFocusability()
             }
             launcher.cancelPending()
             PinDialog.dismissActive()
@@ -503,13 +530,33 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_EXPORT_BACKUP) {
+            val uri: Uri = data?.data ?: return
+            if (resultCode != RESULT_OK) return
+            worker.execute {
+                val ok = backupManager.exportToUri(contentResolver, uri)
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    Toast.makeText(
+                        this,
+                        if (ok) R.string.backup_export_success else R.string.backup_export_failed,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            return
+        }
+        if (requestCode == REQUEST_IMPORT_BACKUP) {
+            val uri: Uri = data?.data ?: return
+            if (resultCode != RESULT_OK) return
+            readAndPreviewBackupFromUri(uri)
+            return
+        }
         if (requestCode == REQUEST_HOME_ROLE) {
             val isNowDefault = resultCode == RESULT_OK && homeRoleHelper.isDefaultHome()
-            val message = if (isNowDefault) {
-                "Second Moon is now your default Home."
-            } else {
-                "Kept your current Home app. Second Moon remains in preview mode."
-            }
+            val message = getString(
+                if (isNowDefault) R.string.main_home_set_success else R.string.main_home_kept_current
+            )
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
             return
@@ -522,7 +569,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
                     if (savedPath == null) {
-                        Toast.makeText(this, "Couldn’t load wallpaper image.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, R.string.main_wallpaper_load_error, Toast.LENGTH_SHORT).show()
                         return@runOnUiThread
                     }
                     applyAppearance(
@@ -543,7 +590,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (savedPath == null) {
-                    Toast.makeText(this, "Couldn’t load artwork image.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.main_artwork_load_error, Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
                 val oldPath = layout.customArtwork[targetAppId]
@@ -591,7 +638,10 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         if (intent != null) setIntent(intent)
         startupCoordinator.suppress()
-        if (::sandwalk.isInitialized) sandwalk.discardAndClose()
+        if (::sandwalk.isInitialized) {
+            sandwalk.discardAndClose()
+            updateBackgroundFocusability()
+        }
         if (receiverRegistered && !exitedToRecovery && !controlCenter.isOpen() && !library.isOpen() && !dock.hasFocus()) {
             dock.focusSelected()
         }
@@ -617,7 +667,7 @@ class MainActivity : Activity() {
                 val next = result.getOrNull()
                 if (next == null) {
                     if (apps.isEmpty()) {
-                        dock.titleView.text = "Couldn’t load apps. Select All apps to retry."
+                        dock.titleView.text = getString(R.string.main_load_apps_error)
                     }
                     return@runOnUiThread
                 }
@@ -642,6 +692,7 @@ class MainActivity : Activity() {
                     restoreLibraryOnLoad = false
                     restoreFolderId = null
                     library.open(apps, layout, folder)
+                    updateBackgroundFocusability()
                 } else {
                     library.update(apps, layout)
                     evaluateStartupOnce(next)
@@ -662,7 +713,7 @@ class MainActivity : Activity() {
                 Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             },
             onUnavailable = { missing ->
-                Toast.makeText(this, "Can’t open ${missing.name}. Refreshing apps…", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_launch_error, missing.name), Toast.LENGTH_SHORT).show()
                 refresh(invalidateAll = false, targetPackage = missing.entry.packageName)
             }
         )
@@ -699,7 +750,7 @@ class MainActivity : Activity() {
         PinDialog.promptVerify(
             activity = this,
             title = title,
-            subtitle = "Enter your PIN to continue.",
+            subtitle = getString(R.string.main_pin_continue_subtitle),
             privacyProvider = { privacy },
             onUpdatePrivacy = { applyPrivacyUpdate(it) },
             onAuthorized = onAuthorized
@@ -789,7 +840,7 @@ class MainActivity : Activity() {
                     dock.setFrostBitmap(null)
                     scene.setLocalWallpaperMode(false)
                     applyAppearance(appearance.withFallbackToScene(), persist = true)
-                    Toast.makeText(this, "Wallpaper unavailable. Using native scene.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.main_wallpaper_unavailable_fallback, Toast.LENGTH_SHORT).show()
                 } else {
                     loadedWallpaperPath = wpPath
                     wallpaperView.setImageBitmap(bitmap)
@@ -808,12 +859,22 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun updateBackgroundFocusability() {
+        val overlayOpen = (::library.isInitialized && library.isOpen()) ||
+            (::controlCenter.isInitialized && controlCenter.isOpen()) ||
+            (::sandwalk.isInitialized && sandwalk.isOpen())
+        val mode = if (overlayOpen) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (::headerView.isInitialized) headerView.descendantFocusability = mode
+        if (::dock.isInitialized) dock.trayView.descendantFocusability = mode
+    }
+
     private fun openControlCenter() {
         dockIdBeforeControlCenter = dock.getSelectedId()
         idleController.setObscured(true)
         scene.animateWind(false)
         headerView.visibility = View.INVISIBLE
         controlCenter.open()
+        updateBackgroundFocusability()
     }
 
     private fun evaluateStartupOnce(loadedApps: List<TvApp>) {
@@ -832,6 +893,7 @@ class MainActivity : Activity() {
             StartupDecision.OpenAllApps -> {
                 scene.animateWind(false)
                 library.open(apps, layout)
+                updateBackgroundFocusability()
             }
             is StartupDecision.LaunchApp -> {
                 val target = loadedApps.firstOrNull { it.id == decision.componentId } ?: return
@@ -869,56 +931,62 @@ class MainActivity : Activity() {
                     if (started) return
                 }
                 if (!homeRoleHelper.launchHomeSettings(this)) {
-                    showHomeLimitationDialog(HomeSelectionLogic.RESTRICTED_PREVIEW_MESSAGE)
+                    showHomeLimitationDialog(getString(R.string.home_restricted_preview_message))
                 }
             }
             is SelectHomeAction.OpenHomeSettings -> {
                 if (action.alreadyDefault) {
                     Toast.makeText(
                         this,
-                        "Choose another Home app to restore your original launcher.",
+                        R.string.main_home_choose_other,
                         Toast.LENGTH_LONG
                     ).show()
                 }
                 if (!homeRoleHelper.launchHomeSettings(this)) {
-                    showHomeLimitationDialog(HomeSelectionLogic.RESTRICTED_PREVIEW_MESSAGE)
+                    showHomeLimitationDialog(getString(R.string.home_restricted_preview_message))
                 }
             }
             is SelectHomeAction.KeepPreviewWithLimitation -> {
-                showHomeLimitationDialog(action.message)
+                val msg = if (homeRoleHelper.isDefaultHome()) {
+                    getString(R.string.home_already_default_message)
+                } else {
+                    getString(R.string.home_restricted_preview_message)
+                }
+                showHomeLimitationDialog(msg)
             }
         }
     }
 
     private fun showHomeLimitationDialog(message: String) {
         AlertDialog.Builder(this)
-            .setTitle("Default Home")
+            .setTitle(R.string.cc_default_home)
             .setMessage(message)
-            .setPositiveButton("OK", null)
+            .setPositiveButton(R.string.action_ok, null)
             .show()
     }
 
     private fun showSettings() {
         val actions = arrayOf(
             updater.actionLabel,
-            "Appearance & themes",
-            "Manage apps",
-            "Sandwalk shortcuts",
-            "Privacy & locks",
-            "Default Home",
-            "OLED idle: ${idleController.currentTimeoutLabel()}",
-            if (appearance.motionEnabled) "Turn off motion" else "Turn on motion",
-            "Refresh apps",
-            "Android TV settings"
+            getString(R.string.appearance_title),
+            getString(R.string.app_action_manage_title),
+            getString(R.string.sandwalk_title),
+            getString(R.string.backup_title),
+            getString(R.string.privacy_title),
+            getString(R.string.cc_default_home),
+            getString(R.string.main_settings_idle_row, idleController.currentTimeoutLabel()),
+            getString(if (appearance.motionEnabled) R.string.main_settings_motion_off else R.string.main_settings_motion_on),
+            getString(R.string.library_refresh_apps),
+            getString(R.string.cc_android_settings)
         )
         AlertDialog.Builder(this)
-            .setTitle("Second Moon  ·  ${updater.currentVersion}")
+            .setTitle(getString(R.string.main_settings_title, updater.currentVersion))
             .setItems(actions) { _, choice ->
                 when (choice) {
-                    0 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Updates") {
+                    0 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.cc_updates)) {
                         updater.checkForUpdates(manual = true)
                     }
-                    1 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Appearance & themes") {
+                    1 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.appearance_title)) {
                         AppearanceSettings.show(
                             activity = this,
                             stateProvider = { appearance },
@@ -930,7 +998,7 @@ class MainActivity : Activity() {
                                 }
                                 @Suppress("DEPRECATION")
                                 runCatching { startActivityForResult(intent, REQUEST_PICK_WALLPAPER) }.onFailure {
-                                    Toast.makeText(this, "Image picker unavailable.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(this, R.string.main_image_picker_unavailable, Toast.LENGTH_SHORT).show()
                                 }
                             },
                             onClearWallpapers = {
@@ -947,34 +1015,321 @@ class MainActivity : Activity() {
                             }
                         )
                     }
-                    2 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Manage apps") {
+                    2 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.app_action_manage_title)) {
                         AppActions.showManageApps(this, { layout }, { privacy }, { apps }, actionCallbacks)
                     }
                     3 -> showSandwalkSettingsEntry()
-                    4 -> {
+                    4 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.backup_title)) {
+                        showBackupMenu()
+                    }
+                    5 -> {
                         if (privacy.hasPin) {
-                            requirePin(ProtectedAction.CHANGE_LOCKS, "Privacy & locks") {
+                            requirePin(ProtectedAction.CHANGE_LOCKS, getString(R.string.privacy_title)) {
                                 PinDialog.showPrivacySettings(this, { privacy }, { apps }, { layout }, { applyPrivacyUpdate(it) })
                             }
                         } else {
                             PinDialog.showPrivacySettings(this, { privacy }, { apps }, { layout }, { applyPrivacyUpdate(it) })
                         }
                     }
-                    5 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Default Home") {
+                    6 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.cc_default_home)) {
                         requestDefaultHomeSelection()
                     }
-                    6 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "OLED idle") {
+                    7 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.idle_mode_title)) {
                         idleController.showSettingsDialog(this)
                     }
-                    7 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
-                    8 -> refresh(invalidateAll = true, targetPackage = null)
-                    9 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
+                    8 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
+                    9 -> refresh(invalidateAll = true, targetPackage = null)
+                    10 -> requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.cc_android_settings)) {
                         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                            .onFailure { Toast.makeText(this, "Settings unavailable.", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(this, R.string.main_settings_unavailable, Toast.LENGTH_SHORT).show() }
                     }
                 }
             }
             .show()
+    }
+
+    private fun backupDir(): File = File(getExternalFilesDir(null) ?: filesDir, "backups")
+
+    private fun backupFilename(): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        return "secondmoon-backup-$stamp.json"
+    }
+
+    private fun canCreateDocument(): Boolean {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "secondmoon-backup.json")
+        }
+        return intent.resolveActivity(packageManager) != null
+    }
+
+    private fun canOpenDocument(): Boolean {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        return intent.resolveActivity(packageManager) != null
+    }
+
+    private fun showBackupMenu() {
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        items.add(getString(R.string.backup_export) to { exportBackupLocally() })
+        if (canCreateDocument()) {
+            items.add(getString(R.string.backup_export_save_as) to { launchBackupExportPicker() })
+        }
+        items.add(getString(R.string.backup_import) to { showBackupImportChooser() })
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_title)
+            .setItems(items.map { it.first }.toTypedArray()) { _, idx ->
+                items[idx].second()
+            }
+            .setNegativeButton(R.string.action_close, null)
+            .show()
+    }
+
+    private fun exportBackupLocally() {
+        val target = File(backupDir(), backupFilename())
+        worker.execute {
+            val ok = backupManager.exportToFile(target)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (ok) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.backup_export_local_saved, target.name),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.backup_export_success)
+                        .setMessage(
+                            buildString {
+                                append(getString(R.string.backup_info_dir, target.absolutePath))
+                                append("\n\n")
+                                append(getString(R.string.privacy_backup_excluded_note))
+                            }
+                        )
+                        .setPositiveButton(R.string.action_ok, null)
+                        .show()
+                } else {
+                    Toast.makeText(this, R.string.backup_export_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun launchBackupExportPicker() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, backupFilename())
+        }
+        @Suppress("DEPRECATION")
+        runCatching { startActivityForResult(intent, REQUEST_EXPORT_BACKUP) }.onFailure {
+            Toast.makeText(this, R.string.backup_import_picker_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showBackupImportChooser() {
+        val dir = backupDir()
+        val localFiles = dir.listFiles { file -> file.isFile && file.name.endsWith(".json", ignoreCase = true) }
+            ?.sortedByDescending { it.lastModified() }
+            .orEmpty()
+        val pickerAvailable = canOpenDocument()
+        if (localFiles.isEmpty() && !pickerAvailable) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.backup_import)
+                .setMessage(R.string.backup_import_none_found)
+                .setPositiveButton(R.string.action_ok, null)
+                .show()
+            return
+        }
+        val labels = ArrayList<String>(localFiles.size + 1)
+        localFiles.forEach { labels.add(it.name) }
+        if (pickerAvailable) {
+            labels.add(getString(R.string.backup_import_choose_file))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_import_select_title)
+            .setItems(labels.toTypedArray()) { _, idx ->
+                if (idx < localFiles.size) {
+                    readAndPreviewBackupFromFile(localFiles[idx])
+                } else {
+                    launchBackupImportPicker()
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun launchBackupImportPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        @Suppress("DEPRECATION")
+        runCatching { startActivityForResult(intent, REQUEST_IMPORT_BACKUP) }.onFailure {
+            Toast.makeText(this, R.string.backup_import_picker_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun readAndPreviewBackupFromFile(file: File) {
+        worker.execute {
+            val json = runCatching {
+                if (file.length() > BackupPayload.MAX_BACKUP_BYTES.toLong()) null
+                else file.readText(Charsets.UTF_8)
+            }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (json == null) {
+                    Toast.makeText(this, R.string.backup_import_read_failed, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                showBackupPreviewForJson(json)
+            }
+        }
+    }
+
+    private fun readAndPreviewBackupFromUri(uri: Uri) {
+        worker.execute {
+            val json = backupManager.readFromUri(contentResolver, uri)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (json == null) {
+                    Toast.makeText(this, R.string.backup_import_read_failed, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                showBackupPreviewForJson(json)
+            }
+        }
+    }
+
+    private fun showBackupPreviewForJson(json: String) {
+        val installedIds = apps.mapTo(mutableSetOf()) { it.id }
+        when (val result = backupManager.previewJson(json, installedIds)) {
+            is BackupPreviewResult.Invalid -> {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_preview_title)
+                    .setMessage(backupErrorMessage(result.error))
+                    .setPositiveButton(R.string.action_ok, null)
+                    .show()
+            }
+            is BackupPreviewResult.Ready -> showBackupConfirmDialog(result.preview)
+        }
+    }
+
+    private fun showBackupConfirmDialog(preview: BackupPreview) {
+        val r = preview.replacements
+        val lines = mutableListOf<String>()
+        if (!r.hasAnyChanges) {
+            lines.add(getString(R.string.backup_preview_no_changes))
+        } else {
+            if (r.pinsChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_pins, r.existingPinnedCount, r.incomingPinnedCount))
+            }
+            if (r.foldersChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_folders, r.existingFolderCount, r.incomingFolderCount))
+            }
+            if (r.customLabelsChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_labels, r.existingCustomLabelCount, r.incomingCustomLabelCount))
+            }
+            if (r.hiddenChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_hidden, r.existingHiddenCount, r.incomingHiddenCount))
+            }
+            if (r.appearanceChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_appearance))
+            }
+            if (r.startupChanged) {
+                lines.add(getString(R.string.backup_preview_replacements_startup))
+            }
+            if (r.sandwalkChanged) {
+                lines.add(
+                    getString(
+                        R.string.backup_preview_replacements_sandwalk,
+                        r.existingSandwalkCount,
+                        r.incomingSandwalkCount,
+                        r.sandwalkAddedCount,
+                        r.sandwalkReplacedCount,
+                        r.sandwalkRemovedCount
+                    )
+                )
+            }
+        }
+        if (preview.missingApps.isNotEmpty()) {
+            lines.add("")
+            lines.add(getString(R.string.backup_preview_missing_apps, preview.missingApps.size))
+            lines.add(getString(R.string.backup_preview_missing_apps_detail))
+            preview.missingApps.take(5).forEach { ref ->
+                lines.add("• ${ref.componentId}")
+            }
+        }
+        if (preview.inaccessibleImages.isNotEmpty()) {
+            lines.add("")
+            lines.add(getString(R.string.backup_preview_inaccessible_images, preview.inaccessibleImages.size))
+            lines.add(getString(R.string.backup_preview_missing_images_detail))
+            preview.inaccessibleImages.take(5).forEach { img ->
+                lines.add("• ${img.path}")
+            }
+        }
+        if (preview.strippedPrivacyKeys.isNotEmpty()) {
+            lines.add("")
+            lines.add(
+                getString(
+                    R.string.backup_preview_privacy_stripped,
+                    preview.strippedPrivacyKeys.joinToString(", ")
+                )
+            )
+        }
+        if (preview.warnings.any { "no sandwalk" in it.lowercase() || "did not include a sandwalk" in it.lowercase() }) {
+            lines.add("")
+            lines.add(getString(R.string.backup_preview_warning_missing_sandwalk))
+        }
+        lines.add("")
+        lines.add(getString(R.string.backup_preview_privacy_preserved))
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.backup_preview_title)
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton(R.string.backup_preview_apply) { _, _ ->
+                requirePin(ProtectedAction.IMPORT_BACKUP, getString(R.string.backup_preview_apply)) {
+                    applyBackupPayload(preview.payload)
+                }
+            }
+            .setNegativeButton(R.string.backup_preview_cancel, null)
+            .show()
+    }
+
+    private fun applyBackupPayload(payload: BackupPayload) {
+        worker.execute {
+            val result = backupManager.apply(payload)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                when (result) {
+                    is BackupApplyResult.Applied -> {
+                        layout = layoutStore.load()
+                        appearance = appearanceStore.load()
+                        startupPreference = startupStore.load()
+                        sandwalkState = sandwalkStore.load()
+                        applyAppearance(appearance, persist = false)
+                        val keepDockFocus = !library.isOpen() && !controlCenter.isOpen() && !sandwalk.isOpen()
+                        dock.updateCatalogAndRender(apps, layout, requestFocus = keepDockFocus)
+                        library.update(apps, layout)
+                        sandwalk.refreshIfOpen()
+                        if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
+                        refresh(invalidateAll = true, targetPackage = null)
+                        Toast.makeText(this, R.string.backup_apply_success, Toast.LENGTH_LONG).show()
+                    }
+                    is BackupApplyResult.RolledBack -> {
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.backup_title)
+                            .setMessage(getString(R.string.backup_apply_rolled_back, result.failedStep))
+                            .setPositiveButton(R.string.action_ok, null)
+                            .show()
+                    }
+                }
+            }
+        }
     }
 
     private fun openSandwalkFromDock(): Boolean {
@@ -984,7 +1339,9 @@ class MainActivity : Activity() {
         dockIdBeforeSandwalk = dock.getSelectedId()
         idleController.setObscured(true)
         scene.animateWind(false)
-        return sandwalk.open(practice = false, initialHeld = setOf(SandwalkDirection.DOWN))
+        val opened = sandwalk.open(practice = false, initialHeld = setOf(SandwalkDirection.DOWN))
+        if (opened) updateBackgroundFocusability()
+        return opened
     }
 
     private fun launchFromSandwalk(route: SandwalkRoute, componentId: String) {
@@ -1003,6 +1360,7 @@ class MainActivity : Activity() {
                 dockIdBeforeSandwalk = null
                 sandwalk.discardAndClose()
                 restoreId?.let { dock.setSelectedId(it) }
+                updateBackgroundFocusability()
                 dock.focusSelected()
                 applyLayoutUpdate(layout.recordLaunch(launched.id, System.currentTimeMillis()), persist = true)
             },
@@ -1012,7 +1370,7 @@ class MainActivity : Activity() {
             },
             onUnavailable = { missing ->
                 sandwalk.onLaunchUnavailable(route)
-                Toast.makeText(this, "Can’t open ${missing.name}. Refreshing apps…", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.main_launch_error, missing.name), Toast.LENGTH_SHORT).show()
                 refresh(invalidateAll = false, targetPackage = missing.entry.packageName)
             }
         )
@@ -1027,7 +1385,7 @@ class MainActivity : Activity() {
 
     private fun guardSandwalkEdit(title: String, action: () -> Unit) {
         if (privacy.isLayoutEditBlocked()) {
-            Toast.makeText(this, "Layout is locked. Unlock in Settings → Privacy.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
             return
         }
         requirePin(ProtectedAction.MANAGE_SHORTCUTS, title, action)
@@ -1036,13 +1394,14 @@ class MainActivity : Activity() {
     private fun sandwalkSlotLabel(route: SandwalkRoute): String {
         val catalogMap = apps.associateBy({ it.id }, { it.entry })
         val lockedIds = if (privacy.hasPin) privacy.lockedApps else emptySet()
-        return SandwalkLogic.resolveSlot(
+        val status = SandwalkLogic.resolveSlot(
             componentId = sandwalkState.routes[route],
             catalogById = catalogMap,
             layout = layout,
             lockedAppIds = lockedIds,
             hasPin = privacy.hasPin
-        ).displayText()
+        )
+        return statusText(status)
     }
 
     private fun showSandwalkSettingsEntry() {
@@ -1050,16 +1409,16 @@ class MainActivity : Activity() {
         if (!visited && sandwalkState.assignedCount == 0) {
             prefs.edit().putBoolean("sandwalk_visited", true).apply()
             AlertDialog.Builder(this)
-                .setTitle("Set up Sandwalk")
-                .setMessage("Press Down from the dock to open a 2-step shortcut map with up to 16 routes. No shortcuts are assigned yet.")
-                .setPositiveButton("Set up shortcuts") { _, _ ->
-                    guardSandwalkEdit("Edit Sandwalk shortcuts") {
+                .setTitle(R.string.sandwalk_setup_title)
+                .setMessage(R.string.sandwalk_setup_message)
+                .setPositiveButton(R.string.sandwalk_setup_button) { _, _ ->
+                    guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
                         if (!sandwalkState.enabled) applySandwalkUpdate(sandwalkState.setEnabled(true))
                         showSandwalkEditor(filterFirst = null)
                     }
                 }
-                .setNeutralButton("Sandwalk menu") { _, _ -> showSandwalkMenu() }
-                .setNegativeButton("Cancel", null)
+                .setNeutralButton(R.string.sandwalk_menu_button) { _, _ -> showSandwalkMenu() }
+                .setNegativeButton(R.string.action_cancel, null)
                 .show()
             return
         }
@@ -1068,27 +1427,23 @@ class MainActivity : Activity() {
     }
 
     private fun showSandwalkMenu() {
-        val enableLabel = if (sandwalkState.enabled) "Disable Sandwalk" else "Enable Sandwalk"
+        val enableLabel = getString(if (sandwalkState.enabled) R.string.sandwalk_disable else R.string.sandwalk_enable)
         val items = arrayOf(
             enableLabel,
-            "Edit shortcuts (${sandwalkState.assignedCount} assigned)",
-            "Practice"
+            getString(R.string.sandwalk_edit_count, sandwalkState.assignedCount),
+            getString(R.string.sandwalk_hub_practice)
         )
         AlertDialog.Builder(this)
-            .setTitle("Sandwalk")
+            .setTitle(R.string.sandwalk_hub_title)
             .setItems(items) { _, choice ->
                 when (choice) {
                     0 -> guardSandwalkEdit(enableLabel) {
                         val next = !sandwalkState.enabled
                         applySandwalkUpdate(sandwalkState.setEnabled(next))
-                        val msg = if (next) {
-                            "Sandwalk enabled. Press Down from the dock to open."
-                        } else {
-                            "Sandwalk disabled."
-                        }
+                        val msg = if (next) R.string.sandwalk_enabled_toast else R.string.sandwalk_disabled_toast
                         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                     }
-                    1 -> guardSandwalkEdit("Edit Sandwalk shortcuts") {
+                    1 -> guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
                         showSandwalkEditor(filterFirst = null)
                     }
                     2 -> {
@@ -1097,46 +1452,51 @@ class MainActivity : Activity() {
                         dockIdBeforeSandwalk = restoreId
                         idleController.setObscured(true)
                         scene.animateWind(false)
-                        sandwalk.open(practice = true)
+                        if (sandwalk.open(practice = true)) updateBackgroundFocusability()
                     }
                 }
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
     private fun showSandwalkEditor(filterFirst: SandwalkDirection?) {
         val routes = if (filterFirst != null) SandwalkRoute.forFirst(filterFirst) else SandwalkRoute.ALL
         val labels = routes.map { route ->
-            "${route.displayLabel}  —  ${sandwalkSlotLabel(route)}"
+            getString(R.string.sandwalk_route_row, routeLabel(route), sandwalkSlotLabel(route))
         }.toTypedArray()
-        val title = if (filterFirst != null) "Edit ${filterFirst.label} path" else "Edit Sandwalk shortcuts"
+        val title = if (filterFirst != null) {
+            getString(R.string.sandwalk_edit_path_title, label(filterFirst))
+        } else {
+            getString(R.string.sandwalk_edit_title)
+        }
         AlertDialog.Builder(this)
             .setTitle(title)
             .setItems(labels) { _, index ->
                 showPickAppForSandwalkRoute(routes[index], filterFirst)
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
     private fun showPickAppForSandwalkRoute(route: SandwalkRoute, returnFilter: SandwalkDirection?) {
         val visible = apps.filter { it.id !in layout.hiddenApps }
         val currentAssigned = sandwalkState.componentAt(route)
+        val routeText = routeLabel(route)
         val items = ArrayList<String>(visible.size + 1)
-        if (currentAssigned != null) items.add("Clear slot")
+        if (currentAssigned != null) items.add(getString(R.string.sandwalk_clear_route))
         visible.forEach { items.add(CatalogLogic.effectiveLabel(it.entry, layout.customLabels)) }
         if (items.isEmpty()) {
-            Toast.makeText(this, "No visible apps available.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.sandwalk_no_visible_apps, Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("Assign ${route.displayLabel}")
+            .setTitle(getString(R.string.sandwalk_assign_title, routeText))
             .setItems(items.toTypedArray()) { _, index ->
                 val offset = if (currentAssigned != null) 1 else 0
                 if (offset == 1 && index == 0) {
                     applySandwalkUpdate(sandwalkState.clear(route))
-                    Toast.makeText(this, "Cleared ${route.displayLabel}.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.sandwalk_cleared_toast, routeText), Toast.LENGTH_SHORT).show()
                     return@setItems
                 }
                 val chosen = visible[index - offset]
@@ -1144,45 +1504,46 @@ class MainActivity : Activity() {
                     showSandwalkEditor(returnFilter)
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
     private fun openAssignSandwalkForApp(app: TvApp) {
-        guardSandwalkEdit("Assign Sandwalk") {
+        guardSandwalkEdit(getString(R.string.app_action_assign_sandwalk)) {
             val labels = SandwalkRoute.ALL.map { route ->
-                "${route.displayLabel}  —  ${sandwalkSlotLabel(route)}"
+                getString(R.string.sandwalk_route_row, routeLabel(route), sandwalkSlotLabel(route))
             }.toTypedArray()
             val name = CatalogLogic.effectiveLabel(app.entry, layout.customLabels)
             AlertDialog.Builder(this)
-                .setTitle("Assign $name to Sandwalk")
+                .setTitle(getString(R.string.sandwalk_assign_app_title, name))
                 .setItems(labels) { _, index ->
                     confirmAndAssignSandwalk(SandwalkRoute.ALL[index], app)
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show()
         }
     }
 
     private fun confirmAndAssignSandwalk(route: SandwalkRoute, targetApp: TvApp, onDone: (() -> Unit)? = null) {
         val newName = CatalogLogic.effectiveLabel(targetApp.entry, layout.customLabels)
+        val routeText = routeLabel(route)
         val existingId = sandwalkState.componentAt(route)
         if (existingId != null && existingId != targetApp.id) {
             val existingLabel = sandwalkSlotLabel(route)
             AlertDialog.Builder(this)
-                .setTitle("Replace ${route.displayLabel}?")
-                .setMessage("Replace $existingLabel with $newName?")
-                .setPositiveButton("Replace") { _, _ ->
+                .setTitle(getString(R.string.sandwalk_replace_title, routeText))
+                .setMessage(getString(R.string.sandwalk_replace_message, existingLabel, newName))
+                .setPositiveButton(R.string.sandwalk_replace_action) { _, _ ->
                     applySandwalkUpdate(sandwalkState.assign(route, targetApp.id))
-                    Toast.makeText(this, "Assigned ${route.displayLabel} to $newName.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.sandwalk_assigned_toast, routeText, newName), Toast.LENGTH_SHORT).show()
                     onDone?.invoke()
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show()
             return
         }
         applySandwalkUpdate(sandwalkState.assign(route, targetApp.id))
-        Toast.makeText(this, "Assigned ${route.displayLabel} to $newName.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.sandwalk_assigned_toast, routeText, newName), Toast.LENGTH_SHORT).show()
         onDone?.invoke()
     }
 }

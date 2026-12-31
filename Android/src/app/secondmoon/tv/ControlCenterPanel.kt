@@ -52,7 +52,7 @@ class ControlCenterPanel(
         setPadding(activity.dp(20), activity.dp(20), activity.dp(20), activity.dp(18))
     }
 
-    private val titleView = activity.caption("Control Center", 19f).apply {
+    private val titleView = activity.caption(activity.getString(R.string.cc_title), 19f).apply {
         typeface = Typeface.DEFAULT_BOLD
         setShadowLayer(4f, 0f, 1f, Color.BLACK)
     }
@@ -197,8 +197,9 @@ class ControlCenterPanel(
     }
 
     private fun updateNetworkValueOnly(status: NetworkStatus) {
+        val label = activity.label(status)
         val updated = cachedRows.map { row ->
-            if (row.id == ControlActionId.NETWORK) row.copy(value = status.label) else row
+            if (row.id == ControlActionId.NETWORK) row.copy(value = label) else row
         }
         if (updated == cachedRows) return
         cachedRows = updated
@@ -209,13 +210,14 @@ class ControlCenterPanel(
             valueText.text = row.value.orEmpty()
             valueText.visibility = if (row.value.isNullOrBlank()) View.GONE else View.VISIBLE
         }
-        networkView.contentDescription = row.accessibilityLabel()
+        networkView.contentDescription = activity.rowAccessibilityLabel(row)
     }
 
     private fun refreshRows(preserveFocus: Boolean) {
         val previousId = focusedActionId
         val previousIdx = focusedIndex
-        val startupSummary = startupPreferenceProvider().summary(
+        val startupSummary = activity.startupSummary(
+            pref = startupPreferenceProvider(),
             catalog = catalogProvider().map { it.entry },
             customLabels = layoutProvider().customLabels
         )
@@ -240,7 +242,7 @@ class ControlCenterPanel(
     }
 
     private fun renderMainRows(preserveFocus: Boolean) {
-        titleView.text = "Control Center"
+        titleView.text = activity.getString(R.string.cc_title)
         rowsContainer.removeAllViews()
         rowViews.clear()
 
@@ -278,17 +280,17 @@ class ControlCenterPanel(
     }
 
     private fun renderInputsChild() {
-        titleView.text = "Inputs"
+        titleView.text = activity.getString(R.string.cc_inputs)
         rowsContainer.removeAllViews()
         rowViews.clear()
 
         val inputs = capabilities.listTvInputs()
         if (inputs.isEmpty()) {
-            val empty = activity.caption("No TV inputs available.", 14f).apply {
+            val empty = activity.caption(activity.getString(R.string.cc_inputs_empty), 14f).apply {
                 setPadding(activity.dp(12), activity.dp(16), activity.dp(12), activity.dp(16))
             }
             rowsContainer.addView(empty)
-            val backView = buildSimpleChildRow("Back", null, 0, 1) { handleBack() }
+            val backView = buildSimpleChildRow(activity.getString(R.string.action_back), null, 0, 1) { handleBack() }
             rowsContainer.addView(backView, rowLayoutParams())
             backView.requestFocus()
             return
@@ -299,7 +301,7 @@ class ControlCenterPanel(
             val v = buildSimpleChildRow(input.label, null, idx, inputs.size) {
                 val ok = capabilities.launchTvInput(activity, input.inputId)
                 if (!ok) {
-                    Toast.makeText(activity, "${input.label} is no longer available.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.cc_input_unavailable, input.label), Toast.LENGTH_SHORT).show()
                     renderInputsChild()
                 }
             }
@@ -310,19 +312,20 @@ class ControlCenterPanel(
     }
 
     private fun renderStartupChild() {
-        titleView.text = "Startup destination"
+        titleView.text = activity.getString(R.string.cc_startup_destination)
         rowsContainer.removeAllViews()
         rowViews.clear()
 
         val current = startupPreferenceProvider()
         val layout = layoutProvider()
         val visibleApps = catalogProvider().filter { it.id !in layout.hiddenApps && it.entry.isTvActivity }
+        val selectedLabel = activity.getString(R.string.cc_selected)
 
         val entries = mutableListOf<Triple<String, String?, () -> Unit>>()
         entries.add(
             Triple(
-                "Dock (default)",
-                if (current.type == StartupTargetType.DOCK) "Selected" else null,
+                activity.getString(R.string.cc_startup_dock_default),
+                if (current.type == StartupTargetType.DOCK) selectedLabel else null,
                 {
                     onStartupPreferenceChanged(StartupPreference(type = StartupTargetType.DOCK))
                     handleBack()
@@ -331,8 +334,8 @@ class ControlCenterPanel(
         )
         entries.add(
             Triple(
-                "All apps",
-                if (current.type == StartupTargetType.ALL_APPS) "Selected" else null,
+                activity.getString(R.string.cc_startup_all_apps),
+                if (current.type == StartupTargetType.ALL_APPS) selectedLabel else null,
                 {
                     onStartupPreferenceChanged(StartupPreference(type = StartupTargetType.ALL_APPS))
                     handleBack()
@@ -345,7 +348,7 @@ class ControlCenterPanel(
             entries.add(
                 Triple(
                     label,
-                    if (selected) "Selected" else null,
+                    if (selected) selectedLabel else null,
                     {
                         onStartupPreferenceChanged(
                             StartupPreference(type = StartupTargetType.APP, appComponentId = app.id)
@@ -359,7 +362,7 @@ class ControlCenterPanel(
         val views = mutableListOf<View>()
         var focusIdx = 0
         entries.forEachIndexed { idx, (label, value, action) ->
-            if (value == "Selected") focusIdx = idx
+            if (value == selectedLabel) focusIdx = idx
             val v = buildSimpleChildRow(label, value, idx, entries.size, action)
             rowsContainer.addView(v, rowLayoutParams())
             views.add(v)
@@ -368,7 +371,7 @@ class ControlCenterPanel(
     }
 
     private fun buildRowView(row: ControlRow, index: Int, total: Int): View {
-        val container = createRowContainer(row.title, row.value, row.accessibilityLabel())
+        val container = createRowContainer(row.title, row.value, activity.rowAccessibilityLabel(row))
         container.setOnFocusChangeListener { _, focused ->
             styleRowContainer(container, focused)
             if (focused) {
@@ -411,7 +414,7 @@ class ControlCenterPanel(
         total: Int,
         onClick: () -> Unit
     ): View {
-        val desc = if (!value.isNullOrBlank()) "$title, $value" else title
+        val desc = if (!value.isNullOrBlank()) activity.getString(R.string.cc_row_accessibility, title, value) else title
         val container = createRowContainer(title, value, desc)
         container.setOnFocusChangeListener { _, focused ->
             styleRowContainer(container, focused)
@@ -479,7 +482,7 @@ class ControlCenterPanel(
             ControlActionId.ANDROID_SETTINGS -> {
                 val ok = capabilities.launchSystemAction(activity, actionId)
                 if (!ok) {
-                    Toast.makeText(activity, "${actionId.defaultTitle} is unavailable on this device.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.cc_action_unavailable, activity.label(actionId)), Toast.LENGTH_SHORT).show()
                     refreshRows(preserveFocus = true)
                 }
             }
@@ -497,14 +500,19 @@ class ControlCenterPanel(
         }
         val titleText = activity.caption(title, 15f).apply {
             tag = "row_title"
+            setSingleLine(false)
+            maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val valueText = activity.caption(value.orEmpty(), 13f).apply {
             tag = "row_value"
+            maxWidth = activity.dp(150)
+            setSingleLine()
+            ellipsize = TextUtils.TruncateAt.END
             setTextColor(0xccffe0c4.toInt())
             visibility = if (value.isNullOrBlank()) View.GONE else View.VISIBLE
-            setPadding(activity.dp(10), 0, 0, 0)
+            setPaddingRelative(activity.dp(10), 0, 0, 0)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         container.addView(titleText, LinearLayout.LayoutParams(0, -2, 1f))

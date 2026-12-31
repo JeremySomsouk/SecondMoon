@@ -122,7 +122,7 @@ class IdleController(
 
     fun currentTimeout(): IdleTimeoutOption = preference.timeout
 
-    fun currentTimeoutLabel(): String = preference.timeout.label
+    fun currentTimeoutLabel(): String = activity.label(preference.timeout)
 
     fun canRenderScene(): Boolean =
         !destroyed && !machine.isInIdle() && !machine.isSuspended()
@@ -193,15 +193,15 @@ class IdleController(
 
     fun showSettingsDialog(context: Context) {
         val options = IdleTimeoutOption.values()
-        val labels = options.map { it.label }.toTypedArray()
+        val labels = options.map { context.label(it) }.toTypedArray()
         val checked = options.indexOf(preference.timeout).coerceAtLeast(0)
         AlertDialog.Builder(context)
-            .setTitle("OLED idle scene")
+            .setTitle(R.string.idle_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, idx ->
                 dialog.dismiss()
                 setTimeout(options[idx])
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 

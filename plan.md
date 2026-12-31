@@ -183,8 +183,8 @@ Follow the [v0.6 Default Home and recovery guide](docs/default-home-and-recovery
 
 ### v0.7 · Sandwalk shortcuts
 
-- [ ] Implement the [map and navigation rules](#sandwalk) after v0.2 layout persistence, v0.3 locks and v0.4 motion controls are stable. Keep the feature optional.
-- [ ] Test all 16 direction pairs, held keys, repeated directions, invalid slots, canceled edits, hiding and uninstalling a target, activity recreation and rapid input during launch. Verify exactly one launch per completed valid route and zero in Practice.
+- [x] Implement the [map and navigation rules](#sandwalk) after v0.2 layout persistence, v0.3 locks and v0.4 motion controls are stable. Keep the feature optional.
+- [x] Test all 16 direction pairs, held keys, repeated directions, invalid slots, canceled edits, hiding and uninstalling a target, activity recreation and rapid input during launch. Verify exactly one launch per completed valid route and zero in Practice.
 - [ ] On a physical remote, assign Music to Right → Up. Reboot, reorder the dock and use Down → Right → Up. Repeat with motion off, then cancel from each level and check focus restoration. Confirm Down from Settings still returns to the dock.
 - [ ] Update the README and localized guides with the tested controls and a real capture once the feature ships.
 
@@ -192,9 +192,9 @@ Follow the [v0.6 Default Home and recovery guide](docs/default-home-and-recovery
 
 ### v0.8 · Backups, languages and accessibility
 
-- [ ] Export a versioned local backup of the layout, folders, names, appearance and Sandwalk assignments. Validate imports before applying them. Preview missing apps, inaccessible images and replacements. Confirm changes and preserve existing locks.
-- [ ] Move Android interface text into resources. Cover English, French, Spanish, German, Italian and Dutch to match the site. Test fallback strings, long names, font scaling and right-to-left layouts.
-- [ ] Verify screen reader labels, focus order, contrast, reduced motion and operation without touch, a Menu key or long presses. Provide a visible route to every essential action.
+- [x] Export a versioned local backup of the layout, folders, names, appearance and Sandwalk assignments. Validate imports before applying them. Preview missing apps, inaccessible images and replacements. Confirm changes and preserve existing locks.
+- [x] Move Android interface text into resources. Cover English, French, Spanish, German, Italian and Dutch to match the site. Test fallback strings, long names, font scaling and right-to-left layouts.
+- [x] Verify screen reader labels, focus order, contrast, reduced motion and operation without touch, a Menu key or long presses. Provide a visible route to every essential action.
 
 **Pass when** a backup restores on a TV with a different catalog, malformed or unsupported files cause no changes and the full setup can be completed using only a D-pad.
 

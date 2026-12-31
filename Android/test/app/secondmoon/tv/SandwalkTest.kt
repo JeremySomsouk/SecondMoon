@@ -228,5 +228,19 @@ fun main() {
     val discarded = SandwalkLogic.discard()
     assertEquals(SandwalkSession(), discarded, "discard produces clean closed session with no held keys or queued launch")
 
+    // 13. Backup route-map contract round-trip preserves exact "<FIRST>_<SECOND>" keys and enabled flag.
+    val exportedMap = SandwalkLogic.toBackupRoutesMap(allRoutesState)
+    assertEquals(16, exportedMap.size, "Exported backup map has all 16 routes")
+    assertEquals(allRoutesState.routes[rightUp], exportedMap["RIGHT_UP"], "RIGHT_UP key matches contract")
+    val appliedDisabled = SandwalkLogic.applyBackupRoutesMap(SandwalkState(enabled = false), exportedMap)
+    assertTrue(appliedDisabled != null, "applyBackupRoutesMap accepts valid map")
+    assertEquals(false, appliedDisabled!!.enabled, "applyBackupRoutesMap preserves enabled flag (false)")
+    assertEquals(allRoutesState.routes, appliedDisabled.routes, "All 16 routes round-trip losslessly")
+    val appliedEnabled = SandwalkLogic.applyBackupRoutesMap(SandwalkState(enabled = true), mapOf("UP_DOWN" to musicId))
+    assertEquals(true, appliedEnabled?.enabled, "applyBackupRoutesMap preserves enabled flag (true)")
+    assertEquals(1, appliedEnabled?.assignedCount, "Replaces previous routes map completely")
+    assertEquals(null, SandwalkLogic.applyBackupRoutesMap(s0, mapOf("BAD_KEY" to musicId)), "Rejects invalid direction key")
+    assertEquals(null, SandwalkLogic.applyBackupRoutesMap(s0, mapOf("UP_UP" to "invalid component")), "Rejects invalid component")
+
     println("Sandwalk tests passed: $passed assertions")
 }

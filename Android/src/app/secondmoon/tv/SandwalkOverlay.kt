@@ -38,7 +38,7 @@ class SandwalkOverlay(
         isClickable = true
         // Keep physical compass positions fixed in right-to-left locales.
         layoutDirection = View.LAYOUT_DIRECTION_LTR
-        contentDescription = "Sandwalk shortcut map"
+        contentDescription = context.getString(R.string.sandwalk_a11y_root)
         setBackgroundColor(0xd9090503.toInt())
     }
 
@@ -133,19 +133,21 @@ class SandwalkOverlay(
         compassFrame.addView(moonHub, FrameLayout.LayoutParams(hubSize, hubSize, Gravity.CENTER))
 
         val armW = context.dp(224)
-        val armH = context.dp(92)
+        val armMinH = context.dp(92)
         val sideMargin = context.dp(12)
 
         for (dir in SandwalkDirection.values()) {
             val views = buildArmViews(dir)
+            views.container.minimumHeight = armMinH
             arms[dir] = views
+            // Explicit physical LEFT/RIGHT keeps the compass un-mirrored in RTL locales.
             val gravity = when (dir) {
                 SandwalkDirection.UP -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 SandwalkDirection.DOWN -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                SandwalkDirection.LEFT -> Gravity.START or Gravity.CENTER_VERTICAL
-                SandwalkDirection.RIGHT -> Gravity.END or Gravity.CENTER_VERTICAL
+                SandwalkDirection.LEFT -> Gravity.LEFT or Gravity.CENTER_VERTICAL
+                SandwalkDirection.RIGHT -> Gravity.RIGHT or Gravity.CENTER_VERTICAL
             }
-            val lp = FrameLayout.LayoutParams(armW, armH, gravity).apply {
+            val lp = FrameLayout.LayoutParams(armW, FrameLayout.LayoutParams.WRAP_CONTENT, gravity).apply {
                 when (dir) {
                     SandwalkDirection.UP -> topMargin = context.dp(6)
                     SandwalkDirection.DOWN -> bottomMargin = context.dp(6)
@@ -213,16 +215,7 @@ class SandwalkOverlay(
         rootView.visibility = View.VISIBLE
         render(animateTrail = false)
         rootView.requestFocus()
-        announce(
-            SandwalkLogic.mapAnnouncement(
-                state = stateProvider(),
-                catalogById = catalogById(),
-                layout = layoutProvider(),
-                lockedAppIds = lockedAppIds(),
-                hasPin = privacyProvider().hasPin,
-                practiceMode = practice
-            )
-        )
+        announce(localizedMapAnnouncement(practice))
         return true
     }
 
@@ -238,16 +231,7 @@ class SandwalkOverlay(
         return when (action) {
             SandwalkAction.ReturnedToMap -> {
                 render(animateTrail = false)
-                announce(
-                    SandwalkLogic.mapAnnouncement(
-                        state = stateProvider(),
-                        catalogById = catalogById(),
-                        layout = layoutProvider(),
-                        lockedAppIds = lockedAppIds(),
-                        hasPin = privacyProvider().hasPin,
-                        practiceMode = session.practiceMode
-                    )
-                )
+                announce(localizedMapAnnouncement(session.practiceMode))
                 true
             }
             SandwalkAction.Closed -> {
@@ -270,7 +254,7 @@ class SandwalkOverlay(
         if (!session.isOpen) return
         session = SandwalkLogic.onLaunchUnavailable(session, route)
         render(animateTrail = false)
-        session.statusMessage?.let { announce(it) }
+        announce(context.getString(R.string.sandwalk_status_unavailable_edit, context.routeLabel(route)))
     }
 
     /** Discards any partial route immediately (used on launch success, pause, Home, cancel). */
@@ -313,24 +297,15 @@ class SandwalkOverlay(
                 when (action) {
                     is SandwalkAction.PathSelected -> {
                         render(animateTrail = true)
-                        announce(
-                            SandwalkLogic.pathAnnouncement(
-                                first = action.first,
-                                state = stateProvider(),
-                                catalogById = catalogById(),
-                                layout = layoutProvider(),
-                                lockedAppIds = lockedAppIds(),
-                                hasPin = privacyProvider().hasPin
-                            )
-                        )
+                        announce(localizedPathAnnouncement(action.first))
                     }
                     is SandwalkAction.PracticeHit -> {
                         render(animateTrail = true)
-                        announce(session.statusMessage ?: action.status.accessibilityText())
+                        announce(localizedStatusMessage() ?: context.statusAccessibilityText(action.status))
                     }
                     is SandwalkAction.SlotUnavailable -> {
                         render(animateTrail = true)
-                        announce(session.statusMessage ?: "Unavailable slot")
+                        announce(localizedStatusMessage() ?: context.getString(R.string.sandwalk_a11y_unavailable_slot))
                     }
                     is SandwalkAction.Launch -> {
                         render(animateTrail = true)
@@ -367,46 +342,51 @@ class SandwalkOverlay(
         val first = session.first
         val second = session.second
 
+        val statusMsg = localizedStatusMessage()
         if (session.phase == SandwalkPhase.MAP) {
-            hubTitleView.text = if (session.practiceMode) "Practice" else "Sandwalk"
-            hubSubtitleView.text = if (state.assignedCount == 0) {
-                "No shortcuts yet"
-            } else {
-                "Choose a path"
-            }
-            statusBanner.text = session.statusMessage
-                ?: if (session.practiceMode) {
-                    "Practice mode — destinations are shown without launching"
-                } else {
-                    "Choose a direction to reveal its 4 shortcuts"
-                }
-            hintBanner.text = "D-pad: Choose path  ·  OK: Edit shortcuts  ·  Back: Return to dock"
+            hubTitleView.text = context.getString(
+                if (session.practiceMode) R.string.sandwalk_hub_practice else R.string.sandwalk_hub_title
+            )
+            hubSubtitleView.text = context.getString(
+                if (state.assignedCount == 0) R.string.sandwalk_hub_no_shortcuts else R.string.sandwalk_hub_choose_path
+            )
+            statusBanner.text = statusMsg
+                ?: context.getString(
+                    if (session.practiceMode) R.string.sandwalk_practice_active else R.string.sandwalk_status_map
+                )
+            hintBanner.text = context.getString(R.string.sandwalk_hint_map)
         } else {
             val firstDir = first ?: SandwalkDirection.UP
-            hubTitleView.text = "${firstDir.arrow} ${firstDir.label}"
-            hubSubtitleView.text = if (session.practiceMode) "Practice" else "Choose slot"
-            statusBanner.text = session.statusMessage
-                ?: "${firstDir.label} path — choose a second direction"
-            hintBanner.text = "D-pad: Select slot  ·  OK: Edit shortcuts  ·  Back: All paths"
+            hubTitleView.text = "${firstDir.arrow} ${context.label(firstDir)}"
+            hubSubtitleView.text = context.getString(
+                if (session.practiceMode) R.string.sandwalk_hub_practice else R.string.sandwalk_hub_choose_slot
+            )
+            statusBanner.text = statusMsg
+                ?: context.getString(R.string.sandwalk_status_path, context.label(firstDir))
+            hintBanner.text = context.getString(R.string.sandwalk_hint_path)
         }
 
+        val emptyText = context.getString(R.string.sandwalk_empty_slot)
         for (dir in SandwalkDirection.values()) {
             val arm = arms[dir] ?: continue
+            val dirLabel = context.label(dir)
             if (session.phase == SandwalkPhase.MAP) {
-                val summary = SandwalkLogic.visibleSlotSummary(dir, state, catalogMap, layout, lockedIds, hasPin)
-                arm.header.text = "${dir.arrow}  ${dir.label}"
-                arm.body.text = if (summary.isEmpty()) "Empty" else summary.joinToString("  ·  ")
+                val summary = localizedSlotSummary(dir, state, catalogMap, layout, lockedIds, hasPin)
+                arm.header.text = "${dir.arrow}  $dirLabel"
+                arm.body.text = if (summary.isEmpty()) emptyText else summary.joinToString("  ·  ")
                 arm.body.setTextColor(if (summary.isEmpty()) 0xa8ffe0c4.toInt() else 0xffffefdc.toInt())
                 arm.container.background = armBackground(highlighted = false)
-                arm.container.contentDescription = "${dir.label} path, ${
-                    if (summary.isEmpty()) "empty" else summary.joinToString(", ")
-                }"
+                arm.container.contentDescription = if (summary.isEmpty()) {
+                    context.getString(R.string.sandwalk_a11y_arm_empty, dirLabel)
+                } else {
+                    context.getString(R.string.sandwalk_a11y_arm_assigned, dirLabel, summary.joinToString(", "))
+                }
             } else {
                 val route = SandwalkRoute(first ?: SandwalkDirection.UP, dir)
                 val status = SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin)
                 val highlighted = second == dir
-                arm.header.text = "${route.compactLabel}  ${dir.label}"
-                arm.body.text = status.displayText()
+                arm.header.text = "${route.compactLabel}  $dirLabel"
+                arm.body.text = context.statusText(status)
                 arm.body.setTextColor(
                     when (status) {
                         is SandwalkSlotStatus.Available -> 0xffffefdc.toInt()
@@ -416,7 +396,11 @@ class SandwalkOverlay(
                     }
                 )
                 arm.container.background = armBackground(highlighted = highlighted)
-                arm.container.contentDescription = "${route.displayLabel}, ${status.accessibilityText()}"
+                arm.container.contentDescription = context.getString(
+                    R.string.sandwalk_a11y_slot,
+                    context.routeLabel(route),
+                    context.statusAccessibilityText(status)
+                )
             }
         }
 
@@ -466,7 +450,7 @@ class SandwalkOverlay(
 
     private fun buildArmViews(dir: SandwalkDirection): ArmViews {
         val header = TextView(context).apply {
-            text = "${dir.arrow}  ${dir.label}"
+            text = "${dir.arrow}  ${context.label(dir)}"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(glassStyle.accent.underline)
@@ -477,7 +461,7 @@ class SandwalkOverlay(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val body = TextView(context).apply {
-            text = "Empty"
+            text = context.getString(R.string.sandwalk_empty_slot)
             textSize = 13f
             setTextColor(0xffffefdc.toInt())
             gravity = Gravity.CENTER
@@ -514,6 +498,94 @@ class SandwalkOverlay(
         KeyEvent.KEYCODE_DPAD_LEFT -> SandwalkDirection.LEFT
         KeyEvent.KEYCODE_DPAD_RIGHT -> SandwalkDirection.RIGHT
         else -> null
+    }
+
+    private fun localizedSlotSummary(
+        first: SandwalkDirection,
+        state: SandwalkState,
+        catalogById: Map<String, CatalogEntry>,
+        layout: LayoutState,
+        lockedAppIds: Set<String>,
+        hasPin: Boolean
+    ): List<String> {
+        val unavailable = context.getString(R.string.action_unavailable)
+        val labels = ArrayList<String>()
+        for (route in SandwalkRoute.forFirst(first)) {
+            when (val status = SandwalkLogic.resolveSlot(state.routes[route], catalogById, layout, lockedAppIds, hasPin)) {
+                is SandwalkSlotStatus.Available -> labels.add("${route.second.arrow} ${status.label}")
+                is SandwalkSlotStatus.Unavailable -> labels.add("${route.second.arrow} $unavailable")
+                SandwalkSlotStatus.Empty,
+                SandwalkSlotStatus.Hidden -> Unit
+            }
+        }
+        return labels
+    }
+
+    private fun localizedStatusMessage(): String? {
+        val first = session.first ?: return null
+        val second = session.second ?: return null
+        val route = SandwalkRoute(first, second)
+        val routeText = context.routeLabel(route)
+        val status = SandwalkLogic.resolveSlot(
+            componentId = stateProvider().routes[route],
+            catalogById = catalogById(),
+            layout = layoutProvider(),
+            lockedAppIds = lockedAppIds(),
+            hasPin = privacyProvider().hasPin
+        )
+        return when {
+            session.practiceMode -> when (status) {
+                is SandwalkSlotStatus.Available ->
+                    if (status.locked) context.getString(R.string.sandwalk_status_practice_locked, routeText, status.label)
+                    else context.getString(R.string.sandwalk_status_practice_available, routeText, status.label)
+                is SandwalkSlotStatus.Unavailable ->
+                    context.getString(R.string.sandwalk_status_practice_unavailable, routeText)
+                SandwalkSlotStatus.Empty,
+                SandwalkSlotStatus.Hidden ->
+                    context.getString(R.string.sandwalk_status_practice_empty, routeText)
+            }
+            session.phase == SandwalkPhase.LAUNCHING && status is SandwalkSlotStatus.Available ->
+                context.getString(R.string.sandwalk_status_opening, status.label)
+            status is SandwalkSlotStatus.Unavailable ->
+                context.getString(R.string.sandwalk_status_unavailable_edit, routeText)
+            status is SandwalkSlotStatus.Empty || status is SandwalkSlotStatus.Hidden ->
+                context.getString(R.string.sandwalk_status_empty_assign, routeText)
+            else -> null
+        }
+    }
+
+    private fun localizedPathAnnouncement(first: SandwalkDirection): String {
+        val state = stateProvider()
+        val catalogMap = catalogById()
+        val layout = layoutProvider()
+        val lockedIds = lockedAppIds()
+        val hasPin = privacyProvider().hasPin
+        val parts = SandwalkDirection.values().map { second ->
+            val route = SandwalkRoute(first, second)
+            val status = SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin)
+            context.getString(R.string.sandwalk_a11y_slot, context.label(second), context.statusAccessibilityText(status))
+        }
+        return context.getString(R.string.sandwalk_a11y_path_announce, context.label(first), parts.joinToString(", "))
+    }
+
+    private fun localizedMapAnnouncement(practiceMode: Boolean): String {
+        val state = stateProvider()
+        val catalogMap = catalogById()
+        val layout = layoutProvider()
+        val lockedIds = lockedAppIds()
+        val hasPin = privacyProvider().hasPin
+        val header = context.getString(
+            if (practiceMode) R.string.sandwalk_a11y_practice_header else R.string.sandwalk_a11y_map_header
+        )
+        val armsText = SandwalkDirection.values().map { dir ->
+            val count = SandwalkRoute.forFirst(dir).count { route ->
+                SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin) is SandwalkSlotStatus.Available
+            }
+            val dirLabel = context.label(dir)
+            if (count == 0) context.getString(R.string.sandwalk_a11y_arm_count_empty, dirLabel)
+            else context.getString(R.string.sandwalk_a11y_arm_count_assigned, dirLabel, count)
+        }
+        return context.getString(R.string.sandwalk_a11y_map_announce, header, armsText.joinToString(", "))
     }
 
     private fun announce(text: String) {

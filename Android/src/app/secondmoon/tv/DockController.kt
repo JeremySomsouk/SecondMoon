@@ -28,8 +28,10 @@ class DockController(
         const val ALL_APPS_ID = "__secondmoon_all_apps__"
     }
 
-    val titleView: TextView = context.caption("Loading apps…", 17f).apply {
+    val titleView: TextView = context.caption(context.getString(R.string.dock_loading), 17f).apply {
         gravity = Gravity.CENTER
+        setSingleLine(false)
+        maxLines = 2
         setShadowLayer(8f, 0f, 1f, Color.BLACK)
         typeface = Typeface.DEFAULT_BOLD
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
@@ -216,36 +218,48 @@ class DockController(
         titleView.visibility = if (glassStyle.showLabels || movingId != null) View.VISIBLE else View.INVISIBLE
         if (movingId != null) {
             val movingApp = lastApps.firstOrNull { it.id == movingId }
-            val name = movingApp?.name ?: "App"
-            titleView.text = "Moving $name — Left/Right to move, OK to save, Back to cancel"
+            val name = movingApp?.name ?: context.getString(R.string.dock_generic_app)
+            titleView.text = context.getString(R.string.dock_moving_inline, name)
             return
         }
         when {
-            id == ALL_APPS_ID && catalogEmpty -> titleView.text = "No TV apps found. Select All apps to refresh."
-            id == ALL_APPS_ID && lastApps.isEmpty() && hasHidden -> titleView.text = "All apps are hidden. Select All apps to restore."
-            id == ALL_APPS_ID -> titleView.text = "All apps"
+            id == ALL_APPS_ID && catalogEmpty -> titleView.text = context.getString(R.string.dock_empty_catalog)
+            id == ALL_APPS_ID && lastApps.isEmpty() && hasHidden -> titleView.text = context.getString(R.string.dock_all_hidden)
+            id == ALL_APPS_ID -> titleView.text = context.getString(R.string.dock_all_apps)
             else -> {
                 val app = lastApps.firstOrNull { it.id == id }
                 titleView.text = app?.let {
                     buildString {
                         append(it.name)
-                        if (it.entry.mayRequireTouch) append(" · Touch")
-                        if (it.id in lockedAppIds) append(" · Locked")
+                        if (it.entry.mayRequireTouch) {
+                            append(" · ")
+                            append(context.getString(R.string.dock_label_touch))
+                        }
+                        if (it.id in lockedAppIds) {
+                            append(" · ")
+                            append(context.getString(R.string.dock_label_locked))
+                        }
                     }
-                } ?: "All apps"
+                } ?: context.getString(R.string.dock_all_apps)
             }
         }
     }
 
+    private fun isRtl(): Boolean = strip.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
     private fun buildAllAppsTile(): View {
+        val allAppsLabel = context.getString(R.string.dock_all_apps)
         val tile = FrameLayout(context).apply {
             isFocusable = true
             isClickable = true
-            contentDescription = "All apps"
+            contentDescription = allAppsLabel
             clipToOutline = true
             background = context.glass(11, focused = false, style = glassStyle)
-            val label = context.caption("All apps", 15f).apply {
+            val label = context.caption(allAppsLabel, 15f).apply {
+                setSingleLine(false)
+                maxLines = 2
                 gravity = Gravity.CENTER
+                setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
                 typeface = Typeface.DEFAULT_BOLD
             }
             label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -278,9 +292,11 @@ class DockController(
             }
             setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                 when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> true // Stop at left end.
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    towardPrev -> true // Stop at start end.
+                    towardNext -> {
                         if (tileViews.size > 1) {
                             tileViews[1].second.requestFocus()
                         }
@@ -306,7 +322,8 @@ class DockController(
     }
 
     private fun buildAppTile(app: TvApp, index: Int, totalApps: Int): View {
-        return AppTile(context, app, glassStyle).apply {
+        val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
+        return AppTile(context, app, glassStyle, accessibilityLabel = a11yLabel).apply {
             setOnFocusChangeListener { _, focused ->
                 highlight(focused, motion)
                 if (focused) {
@@ -325,12 +342,14 @@ class DockController(
                 if (movingAppId != null) {
                     return@setOnKeyListener handleMoveKey(keyCode)
                 }
+                val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                 when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    towardPrev -> {
                         tileViews[index].second.requestFocus() // index is offset by All apps at 0.
                         true
                     }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    towardNext -> {
                         if (index < totalApps - 1) {
                             tileViews[index + 2].second.requestFocus()
                         }
@@ -374,13 +393,15 @@ class DockController(
         val id = movingAppId ?: return false
         val current = draftLayout ?: return false
         val visibleIds = lastApps.map { it.id }
+        val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         return when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
+            towardPrev -> {
                 draftLayout = current.movePin(id, -1, visibleIds)
                 render(fullCatalog, lastLayout, requestFocus = true)
                 true
             }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            towardNext -> {
                 draftLayout = current.movePin(id, +1, visibleIds)
                 render(fullCatalog, lastLayout, requestFocus = true)
                 true
