@@ -28,6 +28,8 @@ bash "$compiler" -jvm-target 1.8 -Werror -include-runtime \
     Android/src/app/secondmoon/tv/ControlCenterModel.kt \
     Android/src/app/secondmoon/tv/RecoveryModel.kt \
     Android/src/app/secondmoon/tv/RecoveryCodec.kt \
+    Android/src/app/secondmoon/tv/BackupModel.kt \
+    Android/src/app/secondmoon/tv/BackupCodec.kt \
     Android/test/app/secondmoon/tv/*.kt
 
 java -cp "$stage/tests.jar" app.secondmoon.tv.LayoutAndCatalogTestKt
@@ -36,3 +38,4 @@ java -cp "$stage/tests.jar" app.secondmoon.tv.AppearanceTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.SandwalkTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.ControlCenterTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.RecoveryTestKt
+java -cp "$stage/tests.jar" app.secondmoon.tv.BackupTestKt
