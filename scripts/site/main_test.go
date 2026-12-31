@@ -23,18 +23,35 @@ func TestParseManifest(t *testing.T) {
 }
 
 func TestCheckReleaseVersion(t *testing.T) {
-	dev := []byte(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-		android:versionCode="1" android:versionName="0.1.0" />`)
-	if err := checkReleaseVersion(dev); err == nil {
-		t.Fatal("expected error for 0.1.0")
-	} else if !strings.Contains(err.Error(), "Private milestone. First public release is v1.0.0.") {
-		t.Fatalf("unexpected error message: %v", err)
+	for _, tc := range []struct {
+		name string
+		code string
+	}{
+		{name: "0.1.0", code: "1"},
+		{name: "0.8.9", code: "8"},
+	} {
+		dev := []byte(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+			android:versionCode="` + tc.code + `" android:versionName="` + tc.name + `" />`)
+		if err := checkReleaseVersion(dev); err == nil {
+			t.Fatalf("expected error for %s", tc.name)
+		} else if !strings.Contains(err.Error(), "Private milestone. Public releases start at v0.9.0.") {
+			t.Fatalf("unexpected error message for %s: %v", tc.name, err)
+		}
 	}
 
-	rel := []byte(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-		android:versionCode="10" android:versionName="1.0.0" />`)
-	if err := checkReleaseVersion(rel); err != nil {
-		t.Fatalf("unexpected error for 1.0.0: %v", err)
+	for _, tc := range []struct {
+		name string
+		code string
+	}{
+		{name: "0.9.0", code: "9"},
+		{name: "0.9.1", code: "10"},
+		{name: "1.0.0", code: "11"},
+	} {
+		rel := []byte(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+			android:versionCode="` + tc.code + `" android:versionName="` + tc.name + `" />`)
+		if err := checkReleaseVersion(rel); err != nil {
+			t.Fatalf("unexpected error for %s: %v", tc.name, err)
+		}
 	}
 }
 

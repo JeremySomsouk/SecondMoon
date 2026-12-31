@@ -1,23 +1,23 @@
 Lanzador para Android TV con desierto animado
-Un lanzador gratuito y de código abierto para Android TV y Google TV. Tus aplicaciones en una barra translúcida sobre dunas animadas y un eclipse. Sin anuncios ni cuentas.
+Un lanzador gratuito y de código abierto para Android TV y Google TV. Tus favoritos, carpetas y atajos Sandwalk en una barra translúcida sobre dunas animadas y un eclipse. Sin anuncios ni cuentas.
 Descargar APK
 Instalación
 Guía técnica
-Versión preliminar
+Vista previa pública
 Second Moon en Android TV con Ajustes seleccionado en la barra inferior
 Instalar en el televisor
 Escribe secondmoon.pages.dev/SecondMoon.apk en un gestor de descargas para TV o transfiere el archivo firmado por USB. Abre el APK con un explorador de archivos. Si Android lo pide, permite las instalaciones desde esa fuente y confirma.
-Abre Second Moon desde tus aplicaciones. El botón de inicio conserva su función. Para quitar la aplicación, abre los ajustes de Android TV y selecciona Aplicaciones, Second Moon y Desinstalar.
+Abre Second Moon desde tus aplicaciones o configúralo como pantalla de inicio predeterminada desde el Centro de control o Ajustes si Android lo permite, con pantalla de recuperación integrada. Para quitarlo, abre Ajustes, Aplicaciones, Second Moon y Desinstalar.
 Usar el mando
-Pulsa izquierda o derecha para navegar. El elemento seleccionado se amplía y muestra un borde ámbar. Pulsa OK para abrirlo y arriba para acceder a All apps o Settings. Atrás cierra la cuadrícula. La interfaz está en inglés.
-Solo aparecen aplicaciones con acceso para TV. Si falta alguna, elige Settings → Refresh apps. Las aplicaciones exclusivas para móviles pueden requerir una pantalla táctil.
+Pulsa izquierda o derecha para navegar. OK abre la app, arriba accede al Centro de control y Ajustes, y abajo desde la barra abre los atajos Sandwalk de dos pulsaciones. Atrás cierra el panel actual. La interfaz está en inglés, francés, español, alemán, italiano y neerlandés.
+Gestiona favoritos, carpetas, búsqueda, orden y apps instaladas manualmente con el mando. Protege apps, el diseño o los ajustes con un PIN local y exporta o restaura copias locales sin incluir credenciales.
 ¿Cómo se anima el desierto?
-Android dibuja granos de arena, bruma y reflejos en movimiento sobre un paisaje local. No requiere vídeo en línea. Elige Settings → Turn off motion para detener la animación. Se guarda tu elección.
+Android dibuja granos de arena, bruma y reflejos sobre un paisaje local, con fondos personalizados y temas de día y noche opcionales. Activa el modo inactivo OLED o desactiva el movimiento para una pantalla estática.
 Actualizaciones y privacidad
-Al iniciar, Second Moon consulta la versión por HTTPS y descarga las novedades en segundo plano. Elige Update available, luego Install y confirma en Android. Si es necesario, permite que Second Moon instale aplicaciones y vuelve al lanzador.
-La lista de aplicaciones se queda en el televisor. No hay analítica integrada. Cloudflare sirve las descargas y el manifiesto. Puedes abrir aplicaciones sin conexión. Se verifican el tamaño, SHA-256, paquete, versión y firma.
+Al iniciar, Second Moon consulta la versión por HTTPS y descarga las novedades en segundo plano. Elige Actualización disponible, luego Instalar y confirma en Android. Si es necesario, permite que Second Moon instale aplicaciones y vuelve al lanzador.
+La lista de aplicaciones, las copias y los hashes de PIN se quedan en el televisor. No hay analítica integrada. Cloudflare sirve las descargas y el manifiesto. Puedes abrir aplicaciones sin conexión. Se verifican el tamaño, SHA-256, paquete, versión y firma.
 Compilar y colaborar
-Utiliza JDK 21, Kotlin y el SDK de Android 36. El comando siguiente genera un APK de desarrollo con una clave independiente. Usa un dispositivo de prueba. El código Kotlin separa el catálogo, los controles, el paisaje y las actualizaciones.
-La versión preliminar se abre desde el inicio actual. Están previstos los favoritos, el orden manual y la opción de sustituir la pantalla de inicio. Al informar de un error, incluye modelo, versión de Android y pasos con el mando.
+Utiliza JDK 21, Kotlin y el SDK de Android 36. El comando siguiente genera un APK de desarrollo con una clave independiente. Usa un dispositivo de prueba. El código Kotlin separa catálogo, controles, Sandwalk, copias, recuperación y actualizaciones.
+Esta vista previa pública incluye las funciones de la v0.9 antes de la validación final en televisores físicos para la v1.0.0. Al informar de un error, incluye modelo, versión de Android y pasos con el mando.
 Código fuente
 Hoja de ruta

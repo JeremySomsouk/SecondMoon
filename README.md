@@ -10,7 +10,7 @@ A free, open-source Android TV and Google TV app launcher with an animated deser
 
 ## Can I download an APK?
 
-The first public download is planned for **v1.0.0**. All earlier builds are for local testing. The preview opens from the existing Android TV app list and leaves the Home button alone. You can try it without disabling your current launcher.
+Public preview releases are enabled starting at **v0.9.0** via explicit release publishing. Earlier 0.x builds remain for local testing. Second Moon opens from the existing Android TV app list and can optionally be set as Default Home where Android supports it, with a safe recovery screen built in.
 
 ## What the preview does
 
@@ -93,7 +93,7 @@ The app uses Internet access for the update service and requests package install
 
 ### Local website preview
 
-The download guide includes English, French, Spanish, German, Italian and Dutch pages. The Android interface currently uses English. Each page contains installation steps, remote help, the privacy summary, developer notes and release metadata. Language links, canonical URLs, a sitemap, structured data and a plain-text project summary are generated from the same sources.
+The download guide and Android TV interface both support English, French, Spanish, German, Italian and Dutch. Each page contains installation steps, remote help, the privacy summary, developer notes and release metadata. Language links, canonical URLs, a sitemap, structured data and a plain-text project summary are generated from the same sources.
 
 ```sh
 ./scripts/build-android.sh
@@ -105,7 +105,7 @@ Open [the local preview](http://127.0.0.1:8080/). Edit the translations in `down
 
 ### Release policy
 
-The release owner can run `./scripts/publish-release.sh --prepare` with the private signing key to stage a signed build locally. The script refuses to publish 0.x versions. Building and pushing source code cannot deploy a release.
+The release owner can run `./scripts/publish-release.sh --prepare` with the private signing key to stage a signed build locally. Public releases are allowed starting at `v0.9.0` via explicit `./scripts/publish-release.sh --publish`; earlier 0.x versions are rejected. Building and pushing source code cannot deploy a release.
 
 For v1.0.0, complete the [release checklist](plan.md), update all preview copy, verify version codes and back up the signing key securely. Production deployment is a separate explicit action. Never commit signing material or credentials.
 
