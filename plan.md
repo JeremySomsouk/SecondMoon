@@ -12,7 +12,7 @@ At v1.0.0, complete the checklist below, review all six translations, replace pr
 
 ## Start here
 
-Work from `feat/first-tv-preview` until the preview lands on the default branch, `muadib`. The repository root is the directory containing this file, `Android/` and `scripts/`. Check the current tree before taking a task. Each agent should use a separate branch or worktree. Keep shared activity wiring in one change at a time.
+Start each task from the latest `origin/muadib`. The repository root is the directory containing this file, `Android/` and `scripts/`. Check the current tree before taking a task. Each agent should use a separate branch or worktree. Keep shared activity wiring in one change at a time.
 
 **Current state · v0.1.0 preview** — Native Kotlin and Android Views, Android TV 8+ (API 26), target API 36. A signed APK has run on the Android 14 TV emulator. The scrolling dock shows TV apps alphabetically, five at a time. All apps opens a grid. Settings controls motion, app refresh and updates. Second Moon opens from the existing launcher. Sandwalk, Home replacement and pinning are planned. The app ID is `app.secondmoon.tv`. This is a separate install from the original private prototype.
 
