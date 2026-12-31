@@ -85,9 +85,15 @@ class DesertScene(context: Context) : View(context) {
     private var palette = paletteFor(SceneTheme.ECLIPSE)
 
     private var motionRequested = false
+    private var suspended = false
     private var running = false
     private var start = 0L
     private var elapsed = 0L
+    private val frameRunnable = Runnable {
+        if (running && shouldRun()) {
+            invalidate()
+        }
+    }
 
     init {
         buildDunePaths()
@@ -113,6 +119,12 @@ class DesertScene(context: Context) : View(context) {
         updateRunningState()
     }
 
+    fun setSuspended(value: Boolean) {
+        if (suspended == value) return
+        suspended = value
+        updateRunningState()
+    }
+
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
         updateRunningState()
@@ -129,7 +141,8 @@ class DesertScene(context: Context) : View(context) {
     }
 
     private fun shouldRun(): Boolean =
-        motionRequested &&
+        !suspended &&
+            motionRequested &&
             isShown &&
             hasWindowFocus() &&
             ValueAnimator.areAnimatorsEnabled()
@@ -140,14 +153,16 @@ class DesertScene(context: Context) : View(context) {
         if (active) {
             start = SystemClock.uptimeMillis()
             running = true
+            removeCallbacks(frameRunnable)
             invalidate()
         } else {
             stopLoop()
-            invalidate()
+            if (!suspended) invalidate()
         }
     }
 
     private fun stopLoop() {
+        removeCallbacks(frameRunnable)
         if (running) {
             elapsed += (SystemClock.uptimeMillis() - start).coerceAtLeast(0L)
             running = false
@@ -212,7 +227,8 @@ class DesertScene(context: Context) : View(context) {
         canvas.restore()
 
         if (running && shouldRun()) {
-            postInvalidateDelayed(40L)
+            removeCallbacks(frameRunnable)
+            postDelayed(frameRunnable, 40L)
         }
     }
 
