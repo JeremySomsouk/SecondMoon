@@ -38,7 +38,7 @@ The preview uses alphabetical order. Pinning favorites, hiding apps, choosing an
 
 ## Build from source
 
-Use JDK 21, a Kotlin/JVM compiler, Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Bash, ZIP and OpenSSL. Set `ANDROID_HOME` to the SDK root. Set `KOTLINC` if the Kotlin compiler script is outside your PATH. The build also recognizes Android Studio’s bundled compiler on macOS.
+Use JDK 21, a Kotlin/JVM compiler, Android SDK Platform 36, Build Tools 36.0.0, Platform Tools, Bash, ZIP and OpenSSL. Go 1.22+ is used for the static site generator and host smoke test. Set `ANDROID_HOME` to the SDK root. Set `KOTLINC` if the Kotlin compiler script is outside your PATH. The build also recognizes Android Studio’s bundled compiler on macOS.
 
 ```sh
 ./scripts/build-android.sh
@@ -52,7 +52,7 @@ Use an Android TV emulator or a dedicated test device. A development APK and an 
 
 ## Developer guide
 
-The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondmoon/tv). It uses the Android SDK and Kotlin standard library. The website is static HTML generated with Python.
+The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondmoon/tv). It uses the Android SDK and Kotlin standard library. The website and host test tools are written in Go.
 
 | Component | Responsibility |
 | --- | --- |
@@ -70,7 +70,7 @@ The Android TV workflow builds a development APK, checks all localized pages and
 
 ```sh
 ./scripts/build-android.sh
-python3 scripts/test-tv.py
+go run ./scripts/test-tv
 ```
 
 The test installs three disposable TV apps and Second Moon, checks D-pad launch and return focus, removes the selected fixture and verifies stock Home. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
@@ -97,8 +97,8 @@ The download guide includes English, French, Spanish, German, Italian and Dutch 
 
 ```sh
 ./scripts/build-android.sh
-python3 scripts/site.py .build/local-site dist/SecondMoon-dev.apk
-python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/local-site
+go run ./scripts/site .build/local-site dist/SecondMoon-dev.apk
+go run ./scripts/site --serve 127.0.0.1:8080 .build/local-site
 ```
 
 Open [the local preview](http://127.0.0.1:8080/). Edit the translations in `download/locales/` and regenerate. Production URLs in metadata point to the reserved domain. Keep test builds local.

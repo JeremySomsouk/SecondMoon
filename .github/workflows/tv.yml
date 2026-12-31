@@ -8,8 +8,69 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/muadib' }}
+
 jobs:
-  preview:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact event commit
+        run: |
+          # This repository uses 64-character Git object IDs.
+          git init --object-format=sha256
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Cache Android SDK build packages
+        id: cache-android
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+          key: android-sdk-build-${{ runner.os }}-p36-bt36.0.0
+      - name: Install Android SDK build packages
+        if: steps.cache-android.outputs.cache-hit != 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Cache Kotlin compiler
+        id: cache-kotlin
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kotlin/2.1.20
+          key: kotlin-compiler-${{ runner.os }}-2.1.20
+      - name: Install Kotlin compiler
+        if: steps.cache-kotlin.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.cache/kotlin/2.1.20"
+          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o "$RUNNER_TEMP/kotlin.zip"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/2.1.20"
+      - name: Configure Kotlin compiler
+        run: echo "KOTLINC=$HOME/.cache/kotlin/2.1.20/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+      - name: Run checks, build APK and verify localized site
+        run: |
+          shellcheck scripts/*.sh
+          go test -v ./...
+          ./scripts/test-android.sh
+          ./scripts/build-android.sh
+          go run ./scripts/site .build/site dist/SecondMoon-dev.apk
+          go run ./scripts/check-site .build/site
+
+  emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -25,21 +86,40 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android and Kotlin tools
+      - name: Cache Android SDK and TV emulator image
+        id: cache-android-tv
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/emulator
+            ${{ env.ANDROID_HOME }}/system-images/android-34/android-tv/x86
+          key: android-sdk-tv-${{ runner.os }}-p36-bt36.0.0-api34-x86
+      - name: Install Android SDK and TV emulator image
+        if: steps.cache-android-tv.outputs.cache-hit != 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-34;android-tv;x86"
+      - name: Cache Kotlin compiler
+        id: cache-kotlin
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kotlin/2.1.20
+          key: kotlin-compiler-${{ runner.os }}-2.1.20
+      - name: Install Kotlin compiler
+        if: steps.cache-kotlin.outputs.cache-hit != 'true'
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-34;android-tv;x86"
+          mkdir -p "$HOME/.cache/kotlin/2.1.20"
           curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o "$RUNNER_TEMP/kotlin.zip"
-          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP"
-          echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
-      - name: Build development APK and check localized site
-        run: |
-          shellcheck scripts/*.sh
-          ./scripts/build-android.sh
-          python3 scripts/site.py .build/site dist/SecondMoon-dev.apk
-          python3 scripts/check-site.py .build/site
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/2.1.20"
+      - name: Configure Kotlin compiler
+        run: echo "KOTLINC=$HOME/.cache/kotlin/2.1.20/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
       - name: Boot disposable TV and exercise offline launch
         run: |
           sudo chmod 666 /dev/kvm
@@ -50,9 +130,11 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd testTV -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/boot.log" 2>&1 &
           export EMULATOR_PID=$!
           trap 'adb emu kill || true' EXIT
+          # Overlap offline APK and Go smoke-test builds with emulator boot.
           # Remove network access from the test APK even on wired TV images.
           sed -i '/android.permission.INTERNET/d' Android/AndroidManifest.xml
           ./scripts/build-android.sh
+          go build -o "$RUNNER_TEMP/test-tv" ./scripts/test-tv
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do kill -0 "$EMULATOR_PID" || exit 1; sleep 2; done' || { tail -100 "$RUNNER_TEMP/boot.log"; exit 1; }
           adb shell input keyevent KEYCODE_WAKEUP
-          python3 scripts/test-tv.py
+          "$RUNNER_TEMP/test-tv"
