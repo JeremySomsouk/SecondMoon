@@ -125,7 +125,7 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 ### v0.1 · Open an installed app
 
-- [ ] Add CI for the SDK build and emulator tests.
+- [x] Add CI for the SDK build and emulator tests.
 - [x] Add an icon, TV banner, [TV launcher entry](https://developer.android.com/training/tv/get-started/create) and declare the touchscreen feature with `required="false"`. Launch from the stock TV interface. Leave the Home role untouched.
 - [x] Query `ACTION_MAIN` with `CATEGORY_LEANBACK_LAUNCHER` through `PackageManager`. Declare matching [package visibility](https://developer.android.com/training/package-visibility/declaring) queries. Exclude Second Moon and unusable activities, deduplicate identical components and sort by localized label with a stable tie break.
 - [x] Show the app grid with a visible focus outline. Offer Refresh and system settings if no apps are available. Fall back from banner to icon and label. Launch the selected component, handle a missing or blocked activity with a short message and refresh the list.
