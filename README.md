@@ -64,6 +64,17 @@ The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondm
 
 To change the theme, start with the bundled panorama and `DesertScene`. Keep app identity and launch targets independent of the selected artwork. To change discovery, work in `AppCatalog` and preserve component identity when labels collide. Keep disk, network and package queries off the input path.
 
+### Automated TV smoke test
+
+The Android TV workflow builds a development APK, checks all localized pages and rebuilds without Internet permission for the emulator. It uses no release credentials and publishes no APK. To repeat the launch tests locally, set `ANDROID_HOME` and `ANDROID_SERIAL` for a fresh, fully booted Android TV emulator with the stock Home screen visible.
+
+```sh
+./scripts/build-android.sh
+python3 scripts/test-tv.py
+```
+
+The test installs three disposable TV apps and Second Moon, checks D-pad launch and return focus, removes the selected fixture and verifies stock Home. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
+
 ### Verify with a remote
 
 1. Cold-start the app on a TV image. Move through the dock, open the grid, close it and launch a TV app.
