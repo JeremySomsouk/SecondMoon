@@ -62,7 +62,7 @@ var sections = []sectionSpec{
 
 var (
 	versionNameRe    = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	releaseVersionRe = regexp.MustCompile(`^(0\.9\.[0-9]+|[1-9][0-9]*\.[0-9]+\.[0-9]+)$`)
+	releaseVersionRe = regexp.MustCompile(`^(0\.(9|[1-9][0-9]+)\.[0-9]+|[1-9][0-9]*\.[0-9]+\.[0-9]+)$`)
 )
 
 type releaseMeta struct {

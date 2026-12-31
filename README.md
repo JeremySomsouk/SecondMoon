@@ -2,7 +2,7 @@
 
 A free, open-source Android TV and Google TV launcher. Your apps follow the curve of a desert horizon. Each tap brings another favorite into focus. No accounts, ads, autoplay or sponsored rows.
 
-**Android TV 8.0+ · GPL-3.0 · v0.9.0 public preview**
+**Android TV 8.0+ · GPL-3.0 · v0.10.0 public preview**
 
 [Remote controls](#remote-controls) · [Build from source](#build-from-source) · [Developer guide](#developer-guide) · [Device verification](docs/verification-v0.9.md)
 
