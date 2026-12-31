@@ -13,7 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-class DockController(
+internal class DockController(
     private val context: Context,
     private val onOpenLibrary: () -> Unit,
     private val onLaunchApp: (TvApp) -> Unit,
@@ -75,9 +75,11 @@ class DockController(
     private var suppressNextClick = false
 
     init {
+        frostView.visibility = View.GONE
+        trayOverlay.visibility = View.GONE
         trayView.addView(frostView)
         trayView.addView(trayOverlay)
-        trayView.addView(scrollView, FrameLayout.LayoutParams(-1, -2))
+        trayView.addView(scrollView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     }
 
     fun isMoving(): Boolean = movingAppId != null
@@ -86,6 +88,9 @@ class DockController(
 
     fun setFrostBitmap(bitmap: android.graphics.Bitmap?) {
         frostView.setImageBitmap(bitmap)
+        val hasFrost = bitmap != null
+        frostView.visibility = if (hasFrost) View.VISIBLE else View.GONE
+        trayOverlay.visibility = if (hasFrost) View.VISIBLE else View.GONE
     }
 
     fun setMotion(enabled: Boolean) {
@@ -97,8 +102,8 @@ class DockController(
         trayView.background = context.glass(23, focused = false, style = style)
         trayOverlay.background = context.glass(23, focused = false, style = style)
         titleView.visibility = if (style.showLabels || movingAppId != null) View.VISIBLE else View.INVISIBLE
-        if (fullCatalog.isNotEmpty()) {
-            render(fullCatalog, lastLayout, requestFocus = strip.hasFocus())
+        for ((_, view) in tileViews) {
+            if (view is AppTile) view.applyStyle(style)
         }
     }
 

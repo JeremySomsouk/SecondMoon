@@ -2,90 +2,74 @@ package app.secondmoon.tv
 
 import android.content.Context
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Atomic local storage for crash-loop recovery state and last-known-good config snapshots.
+ * Uses process-wide file locks via [AtomicFileOps] so MainActivity and RecoveryActivity never race.
  * Intentionally never reads, snapshots, or overwrites privacy.json.
  */
-class RecoveryStore(private val context: Context) {
-    private val file = File(context.filesDir, "recovery.json")
-    private val tempFile = File(context.filesDir, "recovery.json.tmp")
-    private val lkgDir = File(context.filesDir, "lkg")
+internal class RecoveryStore(context: Context) {
+    private val filesDir = context.applicationContext.filesDir
+    private val file = File(filesDir, "recovery.json")
+    private val lkgDir = File(filesDir, "lkg")
 
-    private val layoutFile = File(context.filesDir, "layout.json")
-    private val appearanceFile = File(context.filesDir, "appearance.json")
-    private val startupFile = File(context.filesDir, "startup.json")
+    private val layoutFile = File(filesDir, "layout.json")
+    private val appearanceFile = File(filesDir, "appearance.json")
+    private val startupFile = File(filesDir, "startup.json")
 
     private val lkgLayoutFile = File(lkgDir, "layout.json")
     private val lkgAppearanceFile = File(lkgDir, "appearance.json")
     private val lkgStartupFile = File(lkgDir, "startup.json")
 
-    @Synchronized
-    fun load(): RecoveryState {
-        if (!file.exists()) return RecoveryState()
-        return runCatching {
-            RecoveryCodec.decode(file.readText(Charsets.UTF_8)) ?: RecoveryState()
-        }.getOrElse { RecoveryState() }
-    }
+    fun load(): RecoveryState =
+        AtomicFileOps.readWithFallback(file, RecoveryCodec::decode, ::RecoveryState)
 
-    @Synchronized
     fun save(state: RecoveryState): Boolean =
-        writeAtomic(file, tempFile, RecoveryCodec.encode(state))
+        AtomicFileOps.writeUtf8(file, RecoveryCodec.encode(state))
 
-    @Synchronized
-    fun recordProcessStart(nowMs: Long): RecoveryState {
+    fun recordProcessStart(nowMs: Long): RecoveryState = synchronized(AtomicFileOps.lockFor(file)) {
         val next = RecoveryLogic.onProcessStart(load(), nowMs)
         save(next)
-        return next
+        next
     }
 
-    @Synchronized
-    fun recordUncaughtCrash(nowMs: Long, reason: String?): RecoveryState {
+    fun recordUncaughtCrash(nowMs: Long, reason: String?): RecoveryState = synchronized(AtomicFileOps.lockFor(file)) {
         val next = RecoveryLogic.onUncaughtCrash(load(), nowMs, reason)
         save(next)
-        return next
+        next
     }
 
-    @Synchronized
-    fun markHealthyAndSnapshot(nowMs: Long): RecoveryState {
+    fun markHealthyAndSnapshot(nowMs: Long): RecoveryState = synchronized(AtomicFileOps.lockFor(file)) {
         val next = RecoveryLogic.onStartupHealthy(load(), nowMs)
         save(next)
         snapshotValidConfigs()
-        return next
+        next
     }
 
-    @Synchronized
-    fun markNormalExit(): RecoveryState {
+    fun markNormalExit(): RecoveryState = synchronized(AtomicFileOps.lockFor(file)) {
         val next = RecoveryLogic.onNormalExit(load())
         save(next)
-        return next
+        next
     }
 
-    @Synchronized
-    fun clearRecovery(): RecoveryState {
+    fun clearRecovery(): RecoveryState = synchronized(AtomicFileOps.lockFor(file)) {
         val next = RecoveryLogic.exitRecovery(load())
         save(next)
-        return next
+        next
     }
 
-    @Synchronized
     fun loadCurrentConfigs(): ConfigSnapshot = ConfigSnapshot(
-        layoutJson = readTextOrNull(layoutFile),
-        appearanceJson = readTextOrNull(appearanceFile),
-        startupJson = readTextOrNull(startupFile)
+        layoutJson = AtomicFileOps.readRawUtf8(layoutFile),
+        appearanceJson = AtomicFileOps.readRawUtf8(appearanceFile),
+        startupJson = AtomicFileOps.readRawUtf8(startupFile),
     )
 
-    @Synchronized
     fun loadLastKnownGood(): ConfigSnapshot? {
         if (!lkgDir.isDirectory) return null
         val snapshot = ConfigSnapshot(
-            layoutJson = readTextOrNull(lkgLayoutFile),
-            appearanceJson = readTextOrNull(lkgAppearanceFile),
-            startupJson = readTextOrNull(lkgStartupFile)
+            layoutJson = AtomicFileOps.readRawUtf8(lkgLayoutFile),
+            appearanceJson = AtomicFileOps.readRawUtf8(lkgAppearanceFile),
+            startupJson = AtomicFileOps.readRawUtf8(lkgStartupFile),
         )
         return if (snapshot.layoutJson == null && snapshot.appearanceJson == null && snapshot.startupJson == null) {
             null
@@ -94,68 +78,35 @@ class RecoveryStore(private val context: Context) {
         }
     }
 
-    @Synchronized
     fun applyRollback(
         plan: RollbackPlan,
         layoutStore: LayoutStore,
         appearanceStore: AppearanceStore,
-        startupStore: StartupStore
-    ) {
-        if (plan.layoutOverride != null) {
-            layoutStore.save(plan.layoutOverride)
-        }
-        appearanceStore.save(plan.appearance)
-        startupStore.save(plan.startup)
+        startupStore: StartupStore,
+    ): Boolean = synchronized(AtomicFileOps.lockFor(file)) {
+        val layoutOk = plan.layoutOverride == null || layoutStore.save(plan.layoutOverride)
+        val appearanceOk = appearanceStore.save(plan.appearance)
+        val startupOk = startupStore.save(plan.startup)
         clearRecovery()
+        layoutOk && appearanceOk && startupOk
     }
 
-    @Synchronized
-    fun applyAppearanceReset(appearanceStore: AppearanceStore) {
-        appearanceStore.save(RecoveryLogic.computeAppearanceReset())
+    fun applyAppearanceReset(appearanceStore: AppearanceStore): Boolean = synchronized(AtomicFileOps.lockFor(file)) {
+        val ok = appearanceStore.save(RecoveryLogic.computeAppearanceReset())
         clearRecovery()
+        ok
     }
 
     private fun snapshotValidConfigs() {
         runCatching { lkgDir.mkdirs() }
-        readTextOrNull(layoutFile)?.takeIf { LayoutCodec.decode(it) != null }?.let {
-            writeAtomic(lkgLayoutFile, File(lkgDir, "layout.json.tmp"), it)
+        AtomicFileOps.readRawUtf8(layoutFile)?.takeIf { LayoutCodec.decode(it) != null }?.let {
+            AtomicFileOps.writeUtf8(lkgLayoutFile, it, keepBackup = false)
         }
-        readTextOrNull(appearanceFile)?.takeIf { AppearanceCodec.decode(it) != null }?.let {
-            writeAtomic(lkgAppearanceFile, File(lkgDir, "appearance.json.tmp"), it)
+        AtomicFileOps.readRawUtf8(appearanceFile)?.takeIf { AppearanceCodec.decode(it) != null }?.let {
+            AtomicFileOps.writeUtf8(lkgAppearanceFile, it, keepBackup = false)
         }
-        readTextOrNull(startupFile)?.takeIf { StartupCodec.decode(it) != null }?.let {
-            writeAtomic(lkgStartupFile, File(lkgDir, "startup.json.tmp"), it)
-        }
-    }
-
-    private fun readTextOrNull(target: File): String? {
-        if (!target.isFile) return null
-        return runCatching { target.readText(Charsets.UTF_8) }.getOrNull()
-    }
-
-    private fun writeAtomic(target: File, temp: File, content: String): Boolean {
-        return runCatching {
-            target.parentFile?.mkdirs()
-            val encoded = content.toByteArray(Charsets.UTF_8)
-            FileOutputStream(temp).use { out ->
-                out.write(encoded)
-                out.flush()
-                out.fd.sync()
-            }
-            try {
-                Files.move(
-                    temp.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-            true
-        }.getOrElse {
-            temp.delete()
-            false
+        AtomicFileOps.readRawUtf8(startupFile)?.takeIf { StartupCodec.decode(it) != null }?.let {
+            AtomicFileOps.writeUtf8(lkgStartupFile, it, keepBackup = false)
         }
     }
 }

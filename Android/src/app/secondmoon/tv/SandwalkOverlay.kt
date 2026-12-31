@@ -21,7 +21,7 @@ import android.widget.TextView
  * Physical directions (Up/Down/Left/Right) stay fixed even in RTL layouts.
  * Rendering strictly reads session/state and never triggers app launches.
  */
-class SandwalkOverlay(
+internal class SandwalkOverlay(
     private val context: Context,
     private val stateProvider: () -> SandwalkState,
     private val catalogProvider: () -> List<TvApp>,
@@ -560,7 +560,7 @@ class SandwalkOverlay(
         val layout = layoutProvider()
         val lockedIds = lockedAppIds()
         val hasPin = privacyProvider().hasPin
-        val parts = SandwalkDirection.values().map { second ->
+        val parts = SandwalkDirection.entries.map { second ->
             val route = SandwalkRoute(first, second)
             val status = SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin)
             context.getString(R.string.sandwalk_a11y_slot, context.label(second), context.statusAccessibilityText(status))
@@ -577,7 +577,7 @@ class SandwalkOverlay(
         val header = context.getString(
             if (practiceMode) R.string.sandwalk_a11y_practice_header else R.string.sandwalk_a11y_map_header
         )
-        val armsText = SandwalkDirection.values().map { dir ->
+        val armsText = SandwalkDirection.entries.map { dir ->
             val count = SandwalkRoute.forFirst(dir).count { route ->
                 SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin) is SandwalkSlotStatus.Available
             }
@@ -617,42 +617,54 @@ class SandwalkOverlay(
             color = 0x26ffd9a8
         }
 
+        private val haloRadiusPx = context.dp(88).toFloat()
+        private val verticalInsetPx = context.dp(92).toFloat()
+        private val horizontalInsetPx = context.dp(220).toFloat()
+        private var cx = 0f
+        private var cy = 0f
+        private val anchorX = FloatArray(SandwalkDirection.entries.size)
+        private val anchorY = FloatArray(SandwalkDirection.entries.size)
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            cx = w / 2f
+            cy = h / 2f
+            anchorX[SandwalkDirection.UP.ordinal] = cx
+            anchorY[SandwalkDirection.UP.ordinal] = verticalInsetPx
+            anchorX[SandwalkDirection.DOWN.ordinal] = cx
+            anchorY[SandwalkDirection.DOWN.ordinal] = h - verticalInsetPx
+            anchorX[SandwalkDirection.LEFT.ordinal] = horizontalInsetPx
+            anchorY[SandwalkDirection.LEFT.ordinal] = cy
+            anchorX[SandwalkDirection.RIGHT.ordinal] = w - horizontalInsetPx
+            anchorY[SandwalkDirection.RIGHT.ordinal] = cy
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val cx = width / 2f
-            val cy = height / 2f
             val accent = glassStyle.accent.underline
             activePaint.color = (accent and 0x00ffffff) or (0xdc shl 24)
             haloPaint.color = (accent and 0x00ffffff) or (0x24 shl 24)
 
-            canvas.drawCircle(cx, cy, context.dp(88).toFloat(), haloPaint)
+            canvas.drawCircle(cx, cy, haloRadiusPx, haloPaint)
 
-            for (dir in SandwalkDirection.values()) {
-                val (tx, ty) = anchorFor(dir, cx, cy)
-                canvas.drawLine(cx, cy, tx, ty, guidePaint)
+            for (i in anchorX.indices) {
+                canvas.drawLine(cx, cy, anchorX[i], anchorY[i], guidePaint)
             }
 
             val first = session.first
             val second = session.second
             if (first != null) {
-                val (fx, fy) = anchorFor(first, cx, cy)
+                val fx = anchorX[first.ordinal]
+                val fy = anchorY[first.ordinal]
                 val p1 = if (second == null) trailProgress else 1f
                 canvas.drawLine(cx, cy, cx + (fx - cx) * p1, cy + (fy - cy) * p1, activePaint)
                 if (second != null) {
-                    val (sx, sy) = anchorFor(second, cx, cy)
+                    val sx = anchorX[second.ordinal]
+                    val sy = anchorY[second.ordinal]
                     val mx = cx + (sx - cx) * trailProgress
                     val my = cy + (sy - cy) * trailProgress
                     canvas.drawLine(cx, cy, mx, my, activePaint)
                 }
-            }
-        }
-
-        private fun anchorFor(dir: SandwalkDirection, cx: Float, cy: Float): Pair<Float, Float> {
-            return when (dir) {
-                SandwalkDirection.UP -> cx to context.dp(92).toFloat()
-                SandwalkDirection.DOWN -> cx to (height - context.dp(92).toFloat())
-                SandwalkDirection.LEFT -> context.dp(220).toFloat() to cy
-                SandwalkDirection.RIGHT -> (width - context.dp(220).toFloat()) to cy
             }
         }
     }

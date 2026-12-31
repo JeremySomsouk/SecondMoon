@@ -9,10 +9,7 @@ enum class SortMode(val label: String) {
     RECENTLY_LAUNCHED("Recently launched"),
     MOST_USED("Most used");
 
-    fun next(): SortMode {
-        val values = values()
-        return values[(ordinal + 1) % values.size]
-    }
+    fun next(): SortMode = entries[(ordinal + 1) % entries.size]
 }
 
 enum class LibraryFilter(val label: String) {
@@ -60,6 +57,28 @@ object CatalogLogic {
     fun effectiveLabel(entry: CatalogEntry, customLabels: Map<String, String>): String =
         customLabels[entry.id]?.trim()?.takeIf { it.isNotEmpty() } ?: entry.label
 
+    private fun precomputedAlphaComparator(
+        entries: List<CatalogEntry>,
+        customLabels: Map<String, String>,
+        locale: Locale,
+    ): Comparator<CatalogEntry> {
+        val collator = Collator.getInstance(locale)
+        val keys = HashMap<String, java.text.CollationKey>(entries.size * 2)
+        for (entry in entries) {
+            keys[entry.id] = collator.getCollationKey(effectiveLabel(entry, customLabels))
+        }
+        return Comparator { a, b ->
+            val ka = keys[a.id]
+            val kb = keys[b.id]
+            val cmp = if (ka != null && kb != null) {
+                ka.compareTo(kb)
+            } else {
+                collator.compare(effectiveLabel(a, customLabels), effectiveLabel(b, customLabels))
+            }
+            if (cmp != 0) cmp else a.id.compareTo(b.id)
+        }
+    }
+
     fun sortEntries(
         entries: List<CatalogEntry>,
         sortMode: SortMode,
@@ -68,11 +87,7 @@ object CatalogLogic {
         launchHistory: Map<String, LaunchStats>,
         locale: Locale = Locale.getDefault()
     ): List<CatalogEntry> {
-        val collator = Collator.getInstance(locale)
-        val alphaComparator = Comparator<CatalogEntry> { a, b ->
-            val cmp = collator.compare(effectiveLabel(a, customLabels), effectiveLabel(b, customLabels))
-            if (cmp != 0) cmp else a.id.compareTo(b.id)
-        }
+        val alphaComparator = precomputedAlphaComparator(entries, customLabels, locale)
         return when (sortMode) {
             SortMode.ALPHABETICAL -> entries.sortedWith(alphaComparator)
             SortMode.MANUAL -> {
@@ -129,15 +144,10 @@ object CatalogLogic {
                     locale
                 )
                 LibraryFilter.RECENTLY_INSTALLED -> {
-                    val collator = Collator.getInstance(locale)
+                    val alphaComparator = precomputedAlphaComparator(visible, layout.customLabels, locale)
                     visible.sortedWith(Comparator { a, b ->
                         val cmp = b.firstInstallTime.compareTo(a.firstInstallTime)
-                        if (cmp != 0) return@Comparator cmp
-                        val labelCmp = collator.compare(
-                            effectiveLabel(a, layout.customLabels),
-                            effectiveLabel(b, layout.customLabels)
-                        )
-                        if (labelCmp != 0) labelCmp else a.id.compareTo(b.id)
+                        if (cmp != 0) cmp else alphaComparator.compare(a, b)
                     })
                 }
                 LibraryFilter.GAMES -> sortEntries(

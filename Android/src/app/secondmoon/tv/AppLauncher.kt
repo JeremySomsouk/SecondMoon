@@ -3,19 +3,19 @@ package app.secondmoon.tv
 import android.app.Activity
 
 /** Authorization hook for v0.3 app locks and future access controls. */
-interface LaunchGate {
+internal interface LaunchGate {
     fun authorize(app: TvApp, onAuthorized: () -> Unit, onDenied: () -> Unit)
     fun cancelPending() {}
 }
 
-object AllowAllGate : LaunchGate {
+internal object AllowAllGate : LaunchGate {
     override fun authorize(app: TvApp, onAuthorized: () -> Unit, onDenied: () -> Unit) {
         onAuthorized()
     }
 }
 
 /** Single launch boundary shared by the dock, All apps grid, folders, search, and future shortcuts. */
-class AppLauncher(
+internal class AppLauncher(
     private val activity: Activity,
     private val gate: LaunchGate = AllowAllGate
 ) {

@@ -8,26 +8,37 @@ import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 
 /**
  * Single Android capability resolver and safe intent dispatcher for Control Center.
- * Observes network state only while the Control Center panel is visible.
+ * Caches static system-settings availability to avoid repeated PackageManager IPC bursts
+ * and observes network state only while the Control Center panel is visible.
  */
-class DeviceCapabilities(private val context: Context) {
-    private val pm = context.packageManager
+internal class DeviceCapabilities(context: Context) {
+    private val appContext = context.applicationContext
+    private val pm = appContext.packageManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private val connectivity = runCatching {
-        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        appContext.getSystemService(ConnectivityManager::class.java)
     }.getOrNull()
     private val tvInputManager = runCatching {
-        context.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager
+        appContext.getSystemService(TvInputManager::class.java)
     }.getOrNull()
 
+    private val hasNetworkSettings: Boolean by lazy { resolveNetworkIntent() != null }
+    private val hasSoundSettings: Boolean by lazy { resolveFirst(Settings.ACTION_SOUND_SETTINGS) != null }
+    private val hasBluetoothSettings: Boolean by lazy { resolveFirst(Settings.ACTION_BLUETOOTH_SETTINGS) != null }
+    private val hasDisplaySettings: Boolean by lazy { resolveFirst(Settings.ACTION_DISPLAY_SETTINGS) != null }
+    private val hasScreensaverSettings: Boolean by lazy { resolveFirst(Settings.ACTION_DREAM_SETTINGS) != null }
+    private val hasSleepTimerSettings: Boolean by lazy { resolveSleepTimerIntent() != null }
+    private val hasZenModeSettings: Boolean by lazy { resolveZenModeIntent() != null }
+    private val hasAndroidSettings: Boolean by lazy { resolveFirst(Settings.ACTION_SETTINGS) != null }
+
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile
     private var observerToken = 0L
 
     fun startNetworkObserver(onChanged: (NetworkStatus) -> Unit) {
@@ -56,6 +67,7 @@ class DeviceCapabilities(private val context: Context) {
 
     fun stopNetworkObserver() {
         observerToken++
+        mainHandler.removeCallbacksAndMessages(null)
         val cb = networkCallback ?: return
         networkCallback = null
         runCatching {
@@ -84,10 +96,10 @@ class DeviceCapabilities(private val context: Context) {
         return runCatching {
             manager.tvInputList.mapNotNull { info ->
                 if (!info.isPassthroughInput) return@mapNotNull null
-                if (Build.VERSION.SDK_INT >= 24 && info.isHidden(context)) return@mapNotNull null
+                if (info.isHidden(appContext)) return@mapNotNull null
                 val intent = inputIntent(info.id)
-                if (intent.resolveActivity(pm) == null) return@mapNotNull null
-                val label = runCatching { info.loadLabel(context).toString() }
+                if (pm.resolveActivityCompat(intent, 0) == null) return@mapNotNull null
+                val label = runCatching { info.loadLabel(appContext).toString() }
                     .getOrNull()
                     ?.takeUnless { it.isBlank() }
                     ?: return@mapNotNull null
@@ -99,89 +111,89 @@ class DeviceCapabilities(private val context: Context) {
     fun buildRows(
         updateLabel: String?,
         startupSummary: String,
-        homeStatusLabel: String = context.getString(R.string.action_preview)
+        homeStatusLabel: String = appContext.getString(R.string.action_preview),
     ): List<ControlRow> {
         val networkStatus = readNetworkStatus()
         val inputs = listTvInputs()
         return listOf(
             ControlRow(
                 id = ControlActionId.NETWORK,
-                title = context.getString(R.string.cc_network),
-                value = context.label(networkStatus),
-                available = resolveNetworkIntent() != null
+                title = appContext.getString(R.string.cc_network),
+                value = appContext.label(networkStatus),
+                available = hasNetworkSettings,
             ),
             ControlRow(
                 id = ControlActionId.SOUND,
-                title = context.getString(R.string.cc_sound),
+                title = appContext.getString(R.string.cc_sound),
                 value = null,
-                available = resolveFirst(Settings.ACTION_SOUND_SETTINGS) != null
+                available = hasSoundSettings,
             ),
             ControlRow(
                 id = ControlActionId.BLUETOOTH,
-                title = context.getString(R.string.cc_bluetooth),
+                title = appContext.getString(R.string.cc_bluetooth),
                 value = null,
-                available = resolveFirst(Settings.ACTION_BLUETOOTH_SETTINGS) != null
+                available = hasBluetoothSettings,
             ),
             ControlRow(
                 id = ControlActionId.INPUTS,
-                title = context.getString(R.string.cc_inputs),
+                title = appContext.getString(R.string.cc_inputs),
                 value = if (inputs.isNotEmpty()) "${inputs.size}" else null,
-                available = inputs.isNotEmpty()
+                available = inputs.isNotEmpty(),
             ),
             ControlRow(
                 id = ControlActionId.DISPLAY,
-                title = context.getString(R.string.cc_display),
+                title = appContext.getString(R.string.cc_display),
                 value = null,
-                available = resolveFirst(Settings.ACTION_DISPLAY_SETTINGS) != null
+                available = hasDisplaySettings,
             ),
             ControlRow(
                 id = ControlActionId.SCREENSAVER,
-                title = context.getString(R.string.cc_screensaver),
+                title = appContext.getString(R.string.cc_screensaver),
                 value = null,
-                available = resolveFirst(Settings.ACTION_DREAM_SETTINGS) != null
+                available = hasScreensaverSettings,
             ),
             ControlRow(
                 id = ControlActionId.SLEEP_TIMER,
-                title = context.getString(R.string.cc_sleep_timer),
+                title = appContext.getString(R.string.cc_sleep_timer),
                 value = null,
-                available = resolveSleepTimerIntent() != null
+                available = hasSleepTimerSettings,
             ),
             ControlRow(
                 id = ControlActionId.DO_NOT_DISTURB,
-                title = context.getString(R.string.cc_do_not_disturb),
+                title = appContext.getString(R.string.cc_do_not_disturb),
                 value = null,
-                available = resolveZenModeIntent() != null
+                available = hasZenModeSettings,
             ),
             ControlRow(
                 id = ControlActionId.UPDATES,
-                title = context.getString(R.string.cc_updates),
+                title = appContext.getString(R.string.cc_updates),
                 value = updateLabel,
-                available = true
+                available = true,
             ),
             ControlRow(
                 id = ControlActionId.STARTUP_DESTINATION,
-                title = context.getString(R.string.cc_startup_destination),
+                title = appContext.getString(R.string.cc_startup_destination),
                 value = startupSummary,
-                available = true
+                available = true,
             ),
             ControlRow(
                 id = ControlActionId.DEFAULT_HOME,
-                title = context.getString(R.string.cc_default_home),
+                title = appContext.getString(R.string.cc_default_home),
                 value = homeStatusLabel,
-                available = true
+                available = true,
             ),
             ControlRow(
                 id = ControlActionId.LAUNCHER_SETTINGS,
-                title = context.getString(R.string.cc_launcher_settings),
+                title = appContext.getString(R.string.cc_launcher_settings),
                 value = null,
-                available = true
+                available = true,
             ),
             ControlRow(
                 id = ControlActionId.ANDROID_SETTINGS,
-                title = context.getString(R.string.cc_android_settings),
+                title = appContext.getString(R.string.cc_android_settings),
                 value = null,
-                available = resolveFirst(Settings.ACTION_SETTINGS) != null
-            )
+                available = hasAndroidSettings,
+            ),
         )
     }
 
@@ -208,15 +220,14 @@ class DeviceCapabilities(private val context: Context) {
     private fun resolveNetworkIntent(): Intent? = resolveFirst(
         Settings.ACTION_WIFI_SETTINGS,
         Settings.ACTION_WIRELESS_SETTINGS,
-        Settings.ACTION_NETWORK_OPERATOR_SETTINGS
+        Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
     )
 
     private fun resolveSleepTimerIntent(): Intent? = resolveFirst(
-        "com.android.tv.settings.action.SLEEP_TIMER"
+        "com.android.tv.settings.action.SLEEP_TIMER",
     )
 
-    private fun resolveZenModeIntent(): Intent? =
-        if (Build.VERSION.SDK_INT >= 26) resolveFirst("android.settings.ZEN_MODE_SETTINGS") else null
+    private fun resolveZenModeIntent(): Intent? = resolveFirst("android.settings.ZEN_MODE_SETTINGS")
 
     private fun inputIntent(inputId: String): Intent =
         Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(inputId))
@@ -224,7 +235,7 @@ class DeviceCapabilities(private val context: Context) {
     private fun resolveFirst(vararg actions: String): Intent? {
         for (action in actions) {
             val intent = Intent(action)
-            if (intent.resolveActivity(pm) != null) return intent
+            if (pm.resolveActivityCompat(intent, 0) != null) return intent
         }
         return null
     }

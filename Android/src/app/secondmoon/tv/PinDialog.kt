@@ -11,7 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
-class PinLaunchGate(
+internal class PinLaunchGate(
     private val activity: Activity,
     private val privacyProvider: () -> PrivacyState,
     private val onUpdatePrivacy: (PrivacyState) -> Unit
@@ -38,7 +38,7 @@ class PinLaunchGate(
     }
 }
 
-object PinDialog {
+internal object PinDialog {
     private var activeDialog: AlertDialog? = null
 
     fun dismissActive() {
@@ -92,40 +92,63 @@ object PinDialog {
         }
 
         var dialogRef: AlertDialog? = null
+        var verifying = false
 
         fun submitPin() {
+            if (verifying) return
             val candidate = entered.toString()
             if (!PinHasher.isValidPinFormat(candidate)) {
                 statusView.text = activity.getString(R.string.privacy_pin_format_error, PinHasher.MIN_LENGTH, PinHasher.MAX_LENGTH)
                 statusView.setTextColor(0xffffb080.toInt())
                 return
             }
+            val currentPrivacy = privacyProvider()
             val now = System.currentTimeMillis()
-            val result = privacyProvider().verifyPin(candidate, now)
+            val remainingLock = currentPrivacy.remainingLockoutMs(now)
+            if (remainingLock > 0L) {
+                entered.setLength(0)
+                updateDots()
+                val secs = ((remainingLock + 999L) / 1000L).coerceAtLeast(1L)
+                statusView.text = activity.getString(R.string.privacy_pin_locked_out, secs)
+                statusView.setTextColor(0xffffb080.toInt())
+                return
+            }
+            verifying = true
             entered.setLength(0)
             updateDots()
-            when (result) {
-                is PinCheckResult.NoPinConfigured -> {
-                    completed = true
-                    dialogRef?.dismiss()
-                    onAuthorized()
-                }
-                is PinCheckResult.Success -> {
-                    onUpdatePrivacy(result.state)
-                    completed = true
-                    dialogRef?.dismiss()
-                    onAuthorized()
-                }
-                is PinCheckResult.Invalid -> {
-                    onUpdatePrivacy(result.state)
-                    statusView.text = activity.getString(R.string.privacy_pin_invalid, result.remainingAttempts)
-                    statusView.setTextColor(0xffffb080.toInt())
-                }
-                is PinCheckResult.LockedOut -> {
-                    onUpdatePrivacy(result.state)
-                    val secs = ((result.retryAfterMs + 999L) / 1000L).coerceAtLeast(1L)
-                    statusView.text = activity.getString(R.string.privacy_pin_locked_out, secs)
-                    statusView.setTextColor(0xffffb080.toInt())
+            dialogRef?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
+            AppExecutors.background.execute {
+                val result = currentPrivacy.verifyPin(candidate, now)
+                activity.runOnUiThread {
+                    verifying = false
+                    if (activity.isFinishing || activity.isDestroyed || activeDialog !== dialogRef) {
+                        return@runOnUiThread
+                    }
+                    dialogRef?.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = true
+                    when (result) {
+                        is PinCheckResult.NoPinConfigured -> {
+                            completed = true
+                            dialogRef?.dismiss()
+                            onAuthorized()
+                        }
+                        is PinCheckResult.Success -> {
+                            onUpdatePrivacy(result.state)
+                            completed = true
+                            dialogRef?.dismiss()
+                            onAuthorized()
+                        }
+                        is PinCheckResult.Invalid -> {
+                            onUpdatePrivacy(result.state)
+                            statusView.text = activity.getString(R.string.privacy_pin_invalid, result.remainingAttempts)
+                            statusView.setTextColor(0xffffb080.toInt())
+                        }
+                        is PinCheckResult.LockedOut -> {
+                            onUpdatePrivacy(result.state)
+                            val secs = ((result.retryAfterMs + 999L) / 1000L).coerceAtLeast(1L)
+                            statusView.text = activity.getString(R.string.privacy_pin_locked_out, secs)
+                            statusView.setTextColor(0xffffb080.toInt())
+                        }
+                    }
                 }
             }
         }
@@ -251,15 +274,24 @@ object PinDialog {
                 activity.getString(R.string.privacy_about_item)
             )
         }
-        AlertDialog.Builder(activity)
+        if (activity.isFinishing || activity.isDestroyed) return
+        dismissActive()
+        activeDialog = AlertDialog.Builder(activity)
             .setTitle(R.string.privacy_title)
             .setItems(items) { _, choice ->
                 if (!privacy.hasPin) {
                     when (choice) {
                         0 -> promptSetPin(activity, activity.getString(R.string.privacy_pin_set_launcher), onPinCreated = { pin ->
-                            onUpdatePrivacy(privacyProvider().setPin(pin))
-                            Toast.makeText(activity, R.string.privacy_pin_saved_toast, Toast.LENGTH_SHORT).show()
-                            showPrivacySettings(activity, privacyProvider, catalogProvider, layoutProvider, onUpdatePrivacy)
+                            val current = privacyProvider()
+                            AppExecutors.background.execute {
+                                val next = current.setPin(pin)
+                                activity.runOnUiThread {
+                                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                                    onUpdatePrivacy(next)
+                                    Toast.makeText(activity, R.string.privacy_pin_saved_toast, Toast.LENGTH_SHORT).show()
+                                    showPrivacySettings(activity, privacyProvider, catalogProvider, layoutProvider, onUpdatePrivacy)
+                                }
+                            }
                         })
                         1 -> showAboutDialog(activity)
                     }
@@ -275,18 +307,29 @@ object PinDialog {
                         }
                         2 -> showLockedAppsDialog(activity, privacyProvider, catalogProvider, layoutProvider, onUpdatePrivacy)
                         3 -> promptSetPin(activity, activity.getString(R.string.privacy_pin_change), onPinCreated = { pin ->
-                            onUpdatePrivacy(privacyProvider().setPin(pin))
-                            Toast.makeText(activity, R.string.privacy_pin_updated_toast, Toast.LENGTH_SHORT).show()
-                        })
-                        4 -> AlertDialog.Builder(activity)
-                            .setTitle(R.string.privacy_pin_remove_title)
-                            .setMessage(R.string.privacy_pin_remove_message)
-                            .setPositiveButton(R.string.action_remove) { _, _ ->
-                                onUpdatePrivacy(privacyProvider().removePin())
-                                Toast.makeText(activity, R.string.privacy_pin_removed_toast, Toast.LENGTH_SHORT).show()
+                            val current = privacyProvider()
+                            AppExecutors.background.execute {
+                                val next = current.setPin(pin)
+                                activity.runOnUiThread {
+                                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                                    onUpdatePrivacy(next)
+                                    Toast.makeText(activity, R.string.privacy_pin_updated_toast, Toast.LENGTH_SHORT).show()
+                                }
                             }
-                            .setNegativeButton(R.string.action_cancel, null)
-                            .show()
+                        })
+                        4 -> {
+                            if (activity.isFinishing || activity.isDestroyed) return@setItems
+                            dismissActive()
+                            activeDialog = AlertDialog.Builder(activity)
+                                .setTitle(R.string.privacy_pin_remove_title)
+                                .setMessage(R.string.privacy_pin_remove_message)
+                                .setPositiveButton(R.string.action_remove) { _, _ ->
+                                    onUpdatePrivacy(privacyProvider().removePin())
+                                    Toast.makeText(activity, R.string.privacy_pin_removed_toast, Toast.LENGTH_SHORT).show()
+                                }
+                                .setNegativeButton(R.string.action_cancel, null)
+                                .show()
+                        }
                         5 -> showAboutDialog(activity)
                     }
                 }

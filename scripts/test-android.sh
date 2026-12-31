@@ -15,6 +15,8 @@ trap 'rm -rf "$stage"' EXIT
 
 bash "$compiler" -jvm-target 1.8 -Werror -include-runtime \
     -d "$stage/tests.jar" \
+    Android/src/app/secondmoon/tv/MiniJson.kt \
+    Android/src/app/secondmoon/tv/AtomicFileStore.kt \
     Android/src/app/secondmoon/tv/CatalogModel.kt \
     Android/src/app/secondmoon/tv/LayoutState.kt \
     Android/src/app/secondmoon/tv/LayoutCodec.kt \
@@ -41,3 +43,4 @@ java -cp "$stage/tests.jar" app.secondmoon.tv.ControlCenterTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.RecoveryTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.BackupTestKt
 java -cp "$stage/tests.jar" app.secondmoon.tv.IdleTestKt
+java -cp "$stage/tests.jar" app.secondmoon.tv.HardeningTestKt

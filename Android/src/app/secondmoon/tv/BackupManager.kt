@@ -15,7 +15,7 @@ import java.nio.file.StandardCopyOption
  *
  * Accepts optional Sandwalk load/save lambdas so Wave 2 can wire SandwalkStore directly without coupling here.
  */
-class BackupManager(
+internal class BackupManager(
     private val layoutStore: LayoutStore,
     private val appearanceStore: AppearanceStore,
     private val startupStore: StartupStore,

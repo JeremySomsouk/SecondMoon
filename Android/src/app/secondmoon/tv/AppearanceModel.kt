@@ -137,7 +137,7 @@ data class AppearanceState(
             WallpaperRotation.OFF -> false
             WallpaperRotation.ON_RESUME -> isResumeEvent
             WallpaperRotation.HOURLY, WallpaperRotation.DAILY ->
-                lastRotationMs == 0L || (nowMs - lastRotationMs) >= wallpaperRotation.intervalMs
+                lastRotationMs == 0L || nowMs < lastRotationMs || (nowMs - lastRotationMs) >= wallpaperRotation.intervalMs
         }
         if (!shouldAdvance) return this
         val nextIndex = (activeWallpaperIndex + 1) % localWallpapers.size
@@ -175,7 +175,8 @@ data class AppearanceState(
                 activeWallpaperIndex = 0
             )
         }
-        val nextIndex = activeWallpaperIndex.coerceIn(0, nextList.lastIndex)
+        val adjusted = if (index < activeWallpaperIndex) activeWallpaperIndex - 1 else activeWallpaperIndex
+        val nextIndex = adjusted.coerceIn(0, nextList.lastIndex)
         return copy(localWallpapers = nextList, activeWallpaperIndex = nextIndex)
     }
 

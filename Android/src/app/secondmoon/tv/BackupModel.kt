@@ -145,13 +145,15 @@ data class BackupReplacementSummary(
     val sandwalkAddedCount: Int,
     val sandwalkReplacedCount: Int,
     val sandwalkRemovedCount: Int,
-    val sandwalkChanged: Boolean
+    val sandwalkChanged: Boolean,
+    val layoutOtherChanged: Boolean = false
 ) {
     val hasAnyChanges: Boolean
         get() = pinsChanged ||
             foldersChanged ||
             customLabelsChanged ||
             hiddenChanged ||
+            layoutOtherChanged ||
             appearanceChanged ||
             startupChanged ||
             sandwalkChanged
@@ -270,7 +272,8 @@ object BackupLogic {
             sandwalkAddedCount = addedCount,
             sandwalkReplacedCount = replacedCount,
             sandwalkRemovedCount = removedCount,
-            sandwalkChanged = currentSandwalk != incomingSandwalk
+            sandwalkChanged = currentSandwalk != incomingSandwalk,
+            layoutOtherChanged = current.layout != payload.layout
         )
 
         val warnings = mutableListOf<String>()

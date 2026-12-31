@@ -12,16 +12,16 @@ data class HomeEnvironment(
         get() = isRoleHeld || isResolvedDefaultHome
 }
 
-sealed class SelectHomeAction {
-    object RequestHomeRole : SelectHomeAction()
-    data class OpenHomeSettings(val alreadyDefault: Boolean) : SelectHomeAction()
-    data class KeepPreviewWithLimitation(val message: String) : SelectHomeAction()
+sealed interface SelectHomeAction {
+    data object RequestHomeRole : SelectHomeAction
+    data class OpenHomeSettings(val alreadyDefault: Boolean) : SelectHomeAction
+    data class KeepPreviewWithLimitation(val message: String) : SelectHomeAction
 }
 
-sealed class RestoreHomeAction {
-    object OpenHomeSettings : RestoreHomeAction()
-    object OpenSystemSettings : RestoreHomeAction()
-    object ShowManualGuidance : RestoreHomeAction()
+sealed interface RestoreHomeAction {
+    data object OpenHomeSettings : RestoreHomeAction
+    data object OpenSystemSettings : RestoreHomeAction
+    data object ShowManualGuidance : RestoreHomeAction
 }
 
 /** Pure-Kotlin policy for user-initiated Home selection and restoration. */
@@ -107,7 +107,13 @@ object RecoveryLogic {
         if (state.recoveryActive) {
             return state.copy(pendingStartEpochMs = null)
         }
-        if (state.pendingStartEpochMs != null) {
+        val pending = state.pendingStartEpochMs
+        if (pending != null) {
+            val stalePending = state.lastFailureEpochMs == 0L &&
+                (nowMs - pending) !in 0L..FAILURE_WINDOW_MS
+            if (stalePending) {
+                return state.copy(pendingStartEpochMs = nowMs)
+            }
             val withinWindow = state.lastFailureEpochMs > 0L &&
                 (nowMs - state.lastFailureEpochMs) in 0L..FAILURE_WINDOW_MS
             val nextCount = if (withinWindow) state.consecutiveFailures + 1 else 1

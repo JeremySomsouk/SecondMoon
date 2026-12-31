@@ -20,7 +20,7 @@ import android.widget.Toast
  * Keeps the dock visible behind a subtle scrim, observes network state only while open,
  * and supports child pickers for TV inputs and startup destination.
  */
-class ControlCenterPanel(
+internal class ControlCenterPanel(
     private val activity: Activity,
     private val capabilities: DeviceCapabilities,
     private val updateLabelProvider: () -> String?,
@@ -133,12 +133,8 @@ class ControlCenterPanel(
         active = true
         childMode = ChildMode.NONE
         rootView.visibility = View.VISIBLE
-        if (cachedRows.isEmpty()) {
-            refreshRows(preserveFocus = false)
-        } else {
-            renderCurrentMode(preserveFocus = false)
-            refreshRows(preserveFocus = true)
-        }
+        // Single refresh avoids tearing down and rebuilding rows twice on open.
+        refreshRows(preserveFocus = false)
         startObserver()
     }
 

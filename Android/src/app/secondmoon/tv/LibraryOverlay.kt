@@ -18,7 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-class LibraryOverlay(
+internal class LibraryOverlay(
     private val context: Context,
     private val onLaunchApp: (TvApp) -> Unit,
     private val onAppLongPress: (TvApp, AppSurface, String?) -> Unit,
@@ -300,37 +300,43 @@ class LibraryOverlay(
         filterControls.clear()
 
         fun addChip(label: String, selected: Boolean, onClick: () -> Unit) {
+            val unfocusedBg = chipBackground(selected = selected, focused = false)
+            val focusedBg = chipBackground(selected = selected, focused = true)
+            val chipIndex = filterControls.size
             val chip = context.caption(label, 13f).apply {
                 isFocusable = true
                 isClickable = true
+                isSelected = selected
                 contentDescription = label
                 gravity = Gravity.CENTER
                 minHeight = context.dp(36)
                 setPadding(context.dp(14), context.dp(6), context.dp(14), context.dp(6))
-                background = chipBackground(selected = selected, focused = false)
+                background = unfocusedBg
                 setTextColor(if (selected) 0xff281508.toInt() else 0xffffefdc.toInt())
                 setOnFocusChangeListener { _, focused ->
-                    background = chipBackground(selected = selected, focused = focused)
+                    background = if (focused) focusedBg else unfocusedBg
                     setTextColor(if (focused || selected) 0xff281508.toInt() else 0xffffefdc.toInt())
                     if (focused) {
-                        lastFilterFocusIndex = filterControls.indexOf(this).coerceAtLeast(0)
+                        lastFilterFocusIndex = chipIndex
                     }
                 }
                 setOnClickListener {
-                    if (movingAppId == null) onClick()
+                    if (movingAppId == null) {
+                        lastFilterFocusIndex = chipIndex
+                        onClick()
+                    }
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                    val idx = filterControls.indexOf(this)
                     val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                     val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
                     when (keyCode) {
                         towardPrev -> {
-                            if (idx > 0) filterControls[idx - 1].requestFocus()
+                            if (chipIndex > 0) filterControls[chipIndex - 1].requestFocus()
                             true
                         }
                         towardNext -> {
-                            if (idx >= 0 && idx < filterControls.lastIndex) filterControls[idx + 1].requestFocus()
+                            if (chipIndex < filterControls.lastIndex) filterControls[chipIndex + 1].requestFocus()
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> true
@@ -344,9 +350,13 @@ class LibraryOverlay(
                 }
             }
             filterControls.add(chip)
-            filterStrip.addView(chip, LinearLayout.LayoutParams(-2, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            filterStrip.addView(chip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = context.dp(8)
             })
+        }
+
+        fun restoreChipFocus() {
+            filterControls.getOrNull(lastFilterFocusIndex.coerceIn(0, filterControls.lastIndex.coerceAtLeast(0)))?.requestFocus()
         }
 
         addChip(context.getString(R.string.library_filter_all), activeFolderId == null && activeFilter == LibraryFilter.ALL) {
@@ -354,12 +364,14 @@ class LibraryOverlay(
             activeFilter = LibraryFilter.ALL
             renderFilters()
             renderGrid(requestFocusOnFirst = false)
+            restoreChipFocus()
         }
         addChip(context.getString(R.string.library_filter_recent), activeFolderId == null && activeFilter == LibraryFilter.RECENTLY_INSTALLED) {
             activeFolderId = null
             activeFilter = LibraryFilter.RECENTLY_INSTALLED
             renderFilters()
             renderGrid(requestFocusOnFirst = false)
+            restoreChipFocus()
         }
         if (currentLayout.showGamesCategory) {
             addChip(context.getString(R.string.library_filter_games), activeFolderId == null && activeFilter == LibraryFilter.GAMES) {
@@ -367,6 +379,7 @@ class LibraryOverlay(
                 activeFilter = LibraryFilter.GAMES
                 renderFilters()
                 renderGrid(requestFocusOnFirst = false)
+                restoreChipFocus()
             }
         }
         for (folder in currentLayout.folders) {
@@ -374,6 +387,7 @@ class LibraryOverlay(
                 activeFolderId = folder.id
                 renderFilters()
                 renderGrid(requestFocusOnFirst = false)
+                restoreChipFocus()
             }
         }
 
@@ -382,15 +396,17 @@ class LibraryOverlay(
             searchOpen = !searchOpen
             searchInput.visibility = if (searchOpen) View.VISIBLE else View.GONE
             if (searchOpen) {
+                renderFilters()
                 searchInput.requestFocus()
             } else {
                 suppressTextWatcher = true
                 searchQuery = ""
                 searchInput.setText("")
                 suppressTextWatcher = false
+                renderFilters()
                 renderGrid(requestFocusOnFirst = false)
+                restoreChipFocus()
             }
-            renderFilters()
         }
 
         val currentFolder = activeFolderId?.let { id -> currentLayout.folders.firstOrNull { it.id == id } }
