@@ -59,7 +59,8 @@ internal fun Context.control(label: String, style: GlassStyle = GlassStyle(), ac
     caption(label, 14f).apply {
         isFocusable = true
         gravity = Gravity.CENTER
-        setPadding(dp(16), 0, dp(16), 0)
+        minHeight = dp(40)
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         background = glass(23, focused = false, style = style)
         setOnClickListener { action() }
         setOnFocusChangeListener { _, active ->
@@ -71,7 +72,8 @@ internal fun Context.control(label: String, style: GlassStyle = GlassStyle(), ac
 internal class AppTile(
     context: Context,
     app: TvApp,
-    private var style: GlassStyle = GlassStyle()
+    private var style: GlassStyle = GlassStyle(),
+    accessibilityLabel: String = app.name
 ) : FrameLayout(context) {
     private val underlineView = View(context).apply {
         visibility = View.INVISIBLE
@@ -84,7 +86,7 @@ internal class AppTile(
     init {
         isFocusable = true
         isClickable = true
-        contentDescription = app.name
+        contentDescription = accessibilityLabel
         clipToOutline = true
         background = context.glass(11, focused = false, style = style)
         val content = if (app.image != null) {
@@ -95,6 +97,8 @@ internal class AppTile(
             }
         } else {
             context.caption(app.name, 14f).apply {
+                setSingleLine(false)
+                maxLines = 2
                 gravity = Gravity.CENTER
                 setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
             }

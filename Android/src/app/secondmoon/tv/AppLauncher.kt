@@ -38,7 +38,7 @@ class AppLauncher(
         val initialLayout = layoutProvider()
         val initialCatalog = catalogProvider()
         if (app.id in initialLayout.hiddenApps) {
-            onBlocked("${app.name} is hidden.")
+            onBlocked(activity.getString(R.string.launcher_app_hidden, app.name))
             return
         }
         if (initialCatalog.none { it.id == app.id }) {
@@ -52,7 +52,7 @@ class AppLauncher(
                 val currentLayout = layoutProvider()
                 val currentApp = catalogProvider().firstOrNull { it.id == app.id }
                 if (app.id in currentLayout.hiddenApps) {
-                    onBlocked("${app.name} is hidden.")
+                    onBlocked(activity.getString(R.string.launcher_app_hidden, app.name))
                     return@authorize
                 }
                 if (currentApp == null) {
@@ -66,7 +66,7 @@ class AppLauncher(
             },
             onDenied = {
                 if (token == requestToken) {
-                    onBlocked("Launch canceled.")
+                    onBlocked(activity.getString(R.string.launcher_canceled))
                 }
             }
         )

@@ -332,6 +332,32 @@ object SandwalkLogic {
 
     fun discard(): SandwalkSession = SandwalkSession()
 
+    /** Exports routes using the shared v0.7/v0.8 backup key contract ("<FIRST>_<SECOND>" -> ComponentName). */
+    fun toBackupRoutesMap(state: SandwalkState): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (route in SandwalkRoute.ALL) {
+            val component = state.routes[route] ?: continue
+            out[route.key] = component
+        }
+        return out
+    }
+
+    /**
+     * Replaces routes in [current] from a validated backup map while preserving the enabled flag.
+     * Returns null if any key or component name fails strict validation.
+     */
+    fun applyBackupRoutesMap(current: SandwalkState, routesMap: Map<String, String>): SandwalkState? {
+        val parsed = LinkedHashMap<SandwalkRoute, String>()
+        for ((key, component) in routesMap) {
+            val route = SandwalkRoute.fromKey(key) ?: return null
+            if (component.isBlank() || component.any { it.isWhitespace() || it.code < 0x20 }) return null
+            val slash = component.indexOf('/')
+            if (slash <= 0 || slash != component.lastIndexOf('/') || slash == component.lastIndex) return null
+            parsed[route] = component
+        }
+        return current.copy(routes = parsed)
+    }
+
     fun pathAnnouncement(
         first: SandwalkDirection,
         state: SandwalkState,

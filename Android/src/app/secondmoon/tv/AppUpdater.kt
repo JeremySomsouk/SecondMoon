@@ -82,7 +82,9 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
     private var manualCheck = false
     val currentVersion: String = installed.versionName.orEmpty()
     val actionLabel: String
-        get() = ready?.let { "Install ${it.version}" } ?: if (busy) "Checking for updates…" else "Check for updates"
+        get() = ready?.let { context.getString(R.string.updater_install_version, it.version) }
+            ?: if (busy) context.getString(R.string.updater_checking)
+            else context.getString(R.string.updater_check)
 
     fun start() {
         // Android may kill the process when the user grants installation permission.
@@ -98,7 +100,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                     install(release)
                     return
                 }
-                message("Installation permission is off. Try again from Updates.")
+                message(context.getString(R.string.updater_permission_off))
             }
         }
         checkForUpdates(manual = false)
@@ -113,14 +115,14 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
         if (busy) {
             if (manual) {
                 manualCheck = true
-                message("Checking for updates…")
+                message(context.getString(R.string.updater_checking))
             }
             return
         }
         if (manual) ready?.let { offer(it); return }
         busy = true
         manualCheck = manual
-        if (manual) message("Checking for updates…")
+        if (manual) message(context.getString(R.string.updater_checking))
         worker.execute {
             val result = runCatching { findUpdate() }
             activity.runOnUiThread {
@@ -131,8 +133,8 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                 onReady(release != null)
                 if (manualCheck && activity.hasWindowFocus()) {
                     when {
-                        result.isFailure -> message("Couldn’t check or download the update. Try again later.")
-                        release == null -> message("Second Moon $currentVersion is up to date.")
+                        result.isFailure -> message(context.getString(R.string.updater_check_failed))
+                        release == null -> message(context.getString(R.string.updater_up_to_date, currentVersion))
                         else -> offer(release)
                     }
                 }
@@ -184,10 +186,10 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
 
     private fun offer(release: Release) {
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("Second Moon ${release.version}")
-            .setMessage("The update is downloaded. Install it now?")
-            .setNegativeButton("Later", null)
-            .setPositiveButton("Install") { _, _ ->
+            .setTitle(context.getString(R.string.updater_dialog_title, release.version))
+            .setMessage(context.getString(R.string.updater_dialog_message))
+            .setNegativeButton(R.string.updater_later, null)
+            .setPositiveButton(R.string.updater_install) { _, _ ->
                 if (context.packageManager.canRequestPackageInstalls()) {
                     install(release)
                 } else {
@@ -196,7 +198,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                     val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                     runCatching { activity.startActivity(intent) }.onFailure {
                         clearRequest()
-                        message("Allow Second Moon to install apps in Android settings, then retry.")
+                        message(context.getString(R.string.updater_allow_unknown_sources))
                     }
                 }
             }.create()
@@ -233,7 +235,7 @@ internal class AppUpdater(private val activity: Activity, private val onReady: (
                 if (result.isFailure) {
                     ready = null
                     onReady(false)
-                    message("Couldn’t install the update. Check for updates again.")
+                    message(context.getString(R.string.updater_install_failed))
                 }
             }
         }
@@ -249,10 +251,10 @@ class InstallResult : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { Toast.makeText(context, "Couldn’t open the installer.", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, R.string.updater_open_installer_failed, Toast.LENGTH_LONG).show() }
             }
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
-            else -> Toast.makeText(context, "Installation failed. Try again from Updates.", Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context, R.string.updater_status_failed, Toast.LENGTH_LONG).show()
         }
     }
 }
