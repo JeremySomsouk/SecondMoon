@@ -1,0 +1,13 @@
+<resources>
+    <style name="Downstage" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#150e0b</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:colorAccent">#ffce87</item>
+        <item name="android:alertDialogTheme">@style/DesertDialog</item>
+    </style>
+    <style name="DesertDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#ffce87</item>
+        <item name="android:colorBackground">#281c16</item>
+        <item name="android:colorControlHighlight">#66EDA953</item>
+    </style>
+</resources>
