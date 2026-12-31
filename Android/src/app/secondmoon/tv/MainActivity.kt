@@ -81,6 +81,7 @@ class MainActivity : Activity() {
     private lateinit var dock: DockController
     private lateinit var library: LibraryOverlay
     private lateinit var controlCenter: ControlCenterPanel
+    private lateinit var idleController: IdleController
 
     private var layout = LayoutState()
     private var privacy = PrivacyState()
@@ -205,6 +206,7 @@ class MainActivity : Activity() {
         dock = DockController(
             context = this,
             onOpenLibrary = {
+                idleController.setObscured(true)
                 scene.animateWind(false)
                 library.open(apps, layout)
             },
@@ -255,7 +257,8 @@ class MainActivity : Activity() {
                 openControlCenter()
             },
             onClose = {
-                scene.animateWind(active && appearance.motionEnabled && !controlCenter.isOpen())
+                idleController.setObscured(controlCenter.isOpen())
+                scene.animateWind(active && appearance.motionEnabled && !controlCenter.isOpen() && idleController.canRenderScene())
                 dock.focusSelected()
             }
         )
@@ -284,7 +287,8 @@ class MainActivity : Activity() {
             onRequirePin = { action, title, onAuthorized -> requirePin(action, title, onAuthorized) },
             onClose = {
                 headerView.visibility = View.VISIBLE
-                scene.animateWind(active && appearance.motionEnabled && !library.isOpen())
+                idleController.setObscured(library.isOpen())
+                scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && idleController.canRenderScene())
                 if (returnToLibraryFromControlCenter && library.isOpen()) {
                     returnToLibraryFromControlCenter = false
                 } else {
@@ -352,6 +356,13 @@ class MainActivity : Activity() {
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
         root.addView(controlCenter.rootView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        idleController = IdleController(
+            activity = this,
+            worker = worker,
+            fadeViews = listOf(headerView, dock.titleView, dock.trayView, library.rootView, controlCenter.rootView),
+            initialMotionEnabled = appearance.motionEnabled,
+            onRenderAllowedChanged = { allowed -> applySceneRenderState(allowed) }
+        )
         applyAppearance(appearance, persist = false)
 
         registerReceiver(changes, IntentFilter().apply {
@@ -380,8 +391,9 @@ class MainActivity : Activity() {
             applyAppearance(rotated, persist = true)
         } else {
             scene.setSceneTheme(appearance.effectiveScene(currentHour()))
-            scene.animateWind(appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen())
+            scene.animateWind(appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen() && idleController.canRenderScene())
         }
+        idleController.onResume()
         controlCenter.onResume()
     }
 
@@ -390,6 +402,9 @@ class MainActivity : Activity() {
             healthyMarked = true
             mainHandler.removeCallbacks(markHealthyRunnable)
             worker.execute { recoveryStore.markHealthyAndSnapshot(System.currentTimeMillis()) }
+        }
+        if (!exitedToRecovery && ::idleController.isInitialized) {
+            idleController.onStop()
         }
         super.onStop()
     }
@@ -400,9 +415,32 @@ class MainActivity : Activity() {
             launcher.cancelPending()
             PinDialog.dismissActive()
             controlCenter.onPause()
+            if (::idleController.isInitialized) idleController.onPause()
+            scene.setSuspended(true)
             scene.animateWind(false)
         }
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!exitedToRecovery && ::idleController.isInitialized) {
+            idleController.onWindowFocusChanged(hasFocus)
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!exitedToRecovery && ::idleController.isInitialized && idleController.onKeyEvent(event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (!exitedToRecovery && ::idleController.isInitialized) {
+            idleController.onUserInteraction()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -490,6 +528,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(markHealthyRunnable)
+        if (::idleController.isInitialized) {
+            idleController.onDestroy()
+        }
         if (receiverRegistered) {
             controlCenter.onPause()
             unregisterReceiver(changes)
@@ -655,7 +696,12 @@ class MainActivity : Activity() {
         clockView.visibility = if (next.showHeaderControls) View.VISIBLE else View.GONE
 
         scene.setSceneTheme(next.effectiveScene(currentHour()))
-        scene.animateWind(active && next.motionEnabled && !library.isOpen() && !controlCenter.isOpen())
+        if (::idleController.isInitialized) {
+            idleController.setMotionEnabled(next.motionEnabled)
+            applySceneRenderState(idleController.canRenderScene())
+        } else {
+            scene.animateWind(active && next.motionEnabled && !library.isOpen() && !controlCenter.isOpen())
+        }
 
         val wpPath = next.activeLocalWallpaperPath()
         if (wpPath == null) {
@@ -701,7 +747,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun applySceneRenderState(allowed: Boolean) {
+        scene.setSuspended(!allowed)
+        scene.animateWind(
+            allowed && active && appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen()
+        )
+    }
+
     private fun openControlCenter() {
+        idleController.setObscured(true)
         scene.animateWind(false)
         headerView.visibility = View.INVISIBLE
         controlCenter.open()
@@ -796,6 +850,7 @@ class MainActivity : Activity() {
             "Manage apps",
             "Privacy & locks",
             "Default Home",
+            "OLED idle: ${idleController.currentTimeoutLabel()}",
             if (appearance.motionEnabled) "Turn off motion" else "Turn on motion",
             "Refresh apps",
             "Android TV settings"
@@ -851,9 +906,12 @@ class MainActivity : Activity() {
                     4 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Default Home") {
                         requestDefaultHomeSelection()
                     }
-                    5 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
-                    6 -> refresh(invalidateAll = true, targetPackage = null)
-                    7 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
+                    5 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "OLED idle") {
+                        idleController.showSettingsDialog(this)
+                    }
+                    6 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
+                    7 -> refresh(invalidateAll = true, targetPackage = null)
+                    8 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
                         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                             .onFailure { Toast.makeText(this, "Settings unavailable.", Toast.LENGTH_SHORT).show() }
                     }
