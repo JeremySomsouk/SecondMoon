@@ -49,7 +49,7 @@ def fixtures():
     print(adb('install','fixtures.apk'))
 def measure(variant, epoch):
     tag = str(epoch)+'-'+variant
-    print(tag,adb('install','-r',variant+'.apk'))
+    print(tag,adb('install',variant+'.apk'))
     print(shell('pm','clear',pkg))
     print(tag,'warmup',start())
     time.sleep(5.5)
@@ -105,7 +105,23 @@ def measure(variant, epoch):
     reset()
     time.sleep(5)
     frames(tag+'-background')
+    # Repeat rapid D-pad input without motion to separate UI activity from wind.
+    shell('settings','put','global','animator_duration_scale','0')
+    try:
+        start()
+        time.sleep(2)
+        status(tag+'-reopen')
+        reset()
+        time.sleep(5)
+        frames(tag+'-static')
+        reset()
+        shell('for i in 1 2 3 4 5 6; do input keyevent 22 22 22 22; sleep 0.25; input keyevent 21 21 21 21; sleep 0.25; done')
+        time.sleep(.45)
+        frames(tag+'-no-animation-sweep')
+    finally:
+        shell('settings','put','global','animator_duration_scale','1')
     shell('am','force-stop',pkg)
+    print(tag,adb('uninstall',pkg))
 assert adb('get-serialno').startswith('emulator-')
 assert 'package:'+pkg not in shell('pm','list','packages')
 print(shell('wm','size'), shell('wm','density'),shell('getprop','ro.build.version.sdk'), shell('head','-1','/proc/meminfo'))
