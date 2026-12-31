@@ -15,7 +15,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -79,7 +78,7 @@ internal class LibraryOverlay(
         visibility = View.GONE
     }
 
-    private val grid = GridLayout(context).apply {
+    private val grid = FrameLayout(context).apply {
         setPadding(context.dp(4), context.dp(10), context.dp(4), context.dp(24))
     }
 
@@ -93,7 +92,9 @@ internal class LibraryOverlay(
     private val gridScroll = ScrollView(context).apply {
         isFocusable = false
         isVerticalScrollBarEnabled = false
-        addView(grid, LinearLayout.LayoutParams(-1, -2))
+        addView(grid, FrameLayout.LayoutParams(-1, -2))
+        setOnScrollChangeListener { _, _, _, _, _ -> scheduleWindowUpdate() }
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleWindowUpdate() }
     }
 
     private var catalog = emptyList<TvApp>()
@@ -115,7 +116,15 @@ internal class LibraryOverlay(
     private var draftLayout: LayoutState? = null
     private var suppressNextClick = false
     private var displayedApps = emptyList<TvApp>()
-    private var tileViews = mutableListOf<View>()
+    private data class Binding(
+        val app: TvApp, val style: GlassStyle, val locked: Boolean, val surface: AppSurface,
+        val columns: Int, val width: Int, val height: Int
+    )
+    private val tiles = mutableMapOf<Int, Pair<Binding, AppTile>>()
+    private var rowHeight = 1
+    private var columns = 1
+    private var tileWidth = 1
+    private var updatePending = false
     private var filterControls = mutableListOf<View>()
     private var emptyPrimaryAction: View? = null
     private var lastFilterFocusIndex = 0
@@ -503,15 +512,15 @@ internal class LibraryOverlay(
         }
         displayedApps = filtered
 
-        grid.removeAllViews()
         emptyState.removeAllViews()
         emptyPrimaryAction = null
-        tileViews.clear()
 
         val cols = currentLayout.gridDensity.columns
-        grid.columnCount = cols
+        columns = cols
 
         if (filtered.isEmpty()) {
+            grid.removeAllViews()
+            tiles.clear()
             choosingAction = false
             gridScroll.visibility = View.GONE
             emptyState.visibility = View.VISIBLE
@@ -535,81 +544,141 @@ internal class LibraryOverlay(
             GridDensity.COMPACT -> context.dp(82)
         }
 
+        rowHeight = cellHeight + 2 * margin
+        tileWidth = cellWidth
+        grid.minimumHeight = ((filtered.size + cols - 1) / cols) * rowHeight +
+            grid.paddingTop + grid.paddingBottom
+        val target = filtered.indexOfFirst { it.id == (movingAppId ?: selectedId) }.coerceAtLeast(0)
+        selectedId = filtered[target].id
+        updateHeaderHint()
+        if (requestFocusOnFirst || grid.hasFocus()) focusTile(target, refresh = true)
+        else {
+            gridScroll.scrollTo(0, 0)
+            updateWindow()
+        }
+    }
+
+    // ScrollView may notify during layout. Defer adding/removing children until it finishes.
+    private fun scheduleWindowUpdate() {
+        if (updatePending) return
+        updatePending = true
+        grid.post {
+            updatePending = false
+            if (isOpen()) updateWindow()
+        }
+    }
+
+    private fun focusTile(index: Int, refresh: Boolean = false): Boolean {
+        if (index !in displayedApps.indices) return false
+        val top = grid.paddingTop + index / columns * rowHeight
+        val bottom = top + rowHeight
+        val height = gridScroll.height
+        val scroll = when {
+            height == 0 -> top - grid.paddingTop
+            top < gridScroll.scrollY -> top
+            bottom > gridScroll.scrollY + height -> bottom - height
+            else -> gridScroll.scrollY
+        }
+        gridScroll.scrollTo(0, scroll)
+        if (refresh || index !in tiles) updateWindow(index)
+        return tiles[index]?.second?.requestFocus() == true
+    }
+
+    private fun updateWindow(target: Int? = null) {
+        if (displayedApps.isEmpty()) return
+        val height = gridScroll.height.takeIf { it > 0 } ?: context.dp(380)
+        val window = gridWindow(displayedApps.size, columns, rowHeight,
+            (gridScroll.scrollY - grid.paddingTop).coerceAtLeast(0), height + grid.paddingTop)
         val surface = when {
             activeFolderId != null -> AppSurface.FOLDER
             activeFilter != LibraryFilter.ALL || searchOpen -> AppSurface.FILTERED
             else -> AppSurface.ALL_APPS
         }
+        val iterator = tiles.iterator()
+        while (iterator.hasNext()) {
+            val (index, pair) = iterator.next()
+            if (index != target && index !in window && (!pair.second.hasFocus() || index !in displayedApps.indices)) {
+                grid.removeView(pair.second)
+                iterator.remove()
+            }
+        }
+        val margin = context.dp(7)
+        fun bind(index: Int) {
+            val app = displayedApps[index]
+            val binding = Binding(app, glassStyle, app.id in lockedAppIds, surface, columns, tileWidth, rowHeight)
+            val old = tiles[index]
+            val tile = if (old?.first == binding) old.second else {
+                if (old != null) grid.removeView(old.second)
+                buildTile(app, index, surface).also {
+                    val params = FrameLayout.LayoutParams(tileWidth, rowHeight - 2 * margin).apply {
+                        gravity = Gravity.TOP or Gravity.START
+                        marginStart = margin + index % columns * (tileWidth + 2 * margin)
+                        topMargin = margin + index / columns * rowHeight
+                    }
+                    grid.addView(it, params)
+                    tiles[index] = binding to it
+                }
+            }
+            tile.alpha = if (movingAppId != null && movingAppId != app.id) 0.55f else 1f
+        }
+        for (index in window) bind(index)
+        if (target != null && target !in window) bind(target)
+    }
+
+    private fun buildTile(app: TvApp, index: Int, surface: AppSurface): AppTile {
         fun options(app: TvApp) {
             choosingAction = false
             updateHeaderHint()
             onAppLongPress(app, surface, activeFolderId)
         }
-        for ((index, app) in filtered.withIndex()) {
-            val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
-            val tile = AppTile(
-                context, app, glassStyle, accessibilityLabel = a11yLabel, labelIcon = glassStyle.showLabels
-            ).apply {
-                if (movingAppId != null && movingAppId != app.id) alpha = 0.55f
-                setOnFocusChangeListener { _, focused ->
-                    highlight(focused, motion)
-                    if (focused) {
-                        selectedId = app.id
-                        if (surface == AppSurface.ALL_APPS) lastAllSelection = app.id
-                        updateHeaderHint()
-                    }
-                }
-                setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
-                        (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
-                    ) {
-                        suppressNextClick = false
-                    }
-                    if (keyCode == KeyEvent.KEYCODE_MENU) {
-                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && movingAppId == null) options(app)
-                        return@setOnKeyListener true
-                    }
-                    if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                    if (movingAppId != null) {
-                        return@setOnKeyListener handleMoveKey(keyCode, cols)
-                    }
-                    handleGridNavigation(keyCode, index, filtered.size, cols, cellHeight + 2 * margin)
-                }
-                setOnLongClickListener {
-                    suppressNextClick = true
-                    if (movingAppId == null) {
-                        options(app)
-                    }
-                    true
-                }
-                setOnClickListener {
-                    if (suppressNextClick) {
-                        suppressNextClick = false
-                        return@setOnClickListener
-                    }
-                    if (movingAppId != null) {
-                        commitMove()
-                    } else if (choosingAction) {
-                        options(app)
-                    } else {
-                        onLaunchApp(app)
-                    }
+        val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
+        return AppTile(
+            context, app, glassStyle, accessibilityLabel = a11yLabel, labelIcon = glassStyle.showLabels
+        ).apply {
+            setOnFocusChangeListener { _, focused ->
+                highlight(focused, motion)
+                if (focused) {
+                    selectedId = app.id
+                    if (surface == AppSurface.ALL_APPS) lastAllSelection = app.id
+                    updateHeaderHint()
                 }
             }
-            val params = GridLayout.LayoutParams().apply {
-                width = cellWidth
-                height = cellHeight
-                setMargins(margin, margin, margin, margin)
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                    (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                ) {
+                    suppressNextClick = false
+                }
+                if (keyCode == KeyEvent.KEYCODE_MENU) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && movingAppId == null) options(app)
+                    return@setOnKeyListener true
+                }
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                if (movingAppId != null) {
+                    return@setOnKeyListener handleMoveKey(keyCode, columns)
+                }
+                handleGridNavigation(keyCode, index, displayedApps.size, columns, rowHeight)
             }
-            grid.addView(tile, params)
-            tileViews.add(tile)
-        }
-
-        val targetIndex = filtered.indexOfFirst { it.id == (movingAppId ?: selectedId) }.takeIf { it >= 0 } ?: 0
-        selectedId = filtered[targetIndex].id
-        updateHeaderHint()
-        if (requestFocusOnFirst) {
-            tileViews.getOrNull(targetIndex)?.requestFocus()
+            setOnLongClickListener {
+                suppressNextClick = true
+                if (movingAppId == null) {
+                    options(app)
+                }
+                true
+            }
+            setOnClickListener {
+                if (suppressNextClick) {
+                    suppressNextClick = false
+                    return@setOnClickListener
+                }
+                if (movingAppId != null) {
+                    commitMove()
+                } else if (choosingAction) {
+                    options(app)
+                } else {
+                    onLaunchApp(app)
+                }
+            }
         }
     }
 
@@ -624,20 +693,20 @@ internal class LibraryOverlay(
             KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> {
                 val up = keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_PAGE_UP
                 val rows = (gridScroll.height / rowHeight).coerceAtLeast(1)
-                tileViews[pageTarget(index, total, cols, if (up) -rows else rows)].requestFocus()
+                focusTile(pageTarget(index, total, cols, if (up) -rows else rows))
                 true
             }
             towardPrev -> {
-                if (col > 0) tileViews[index - 1].requestFocus()
+                if (col > 0) focusTile(index - 1)
                 true
             }
             towardNext -> {
-                if (col < cols - 1 && index + 1 < total) tileViews[index + 1].requestFocus()
+                if (col < cols - 1 && index + 1 < total) focusTile(index + 1)
                 true
             }
             KeyEvent.KEYCODE_DPAD_UP -> {
                 if (row > 0) {
-                    tileViews[index - cols].requestFocus()
+                    focusTile(index - cols)
                 } else if (searchInput.visibility == View.VISIBLE) {
                     searchInput.requestFocus()
                 } else {
@@ -648,7 +717,7 @@ internal class LibraryOverlay(
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (row < lastRow) {
                     val below = (index + cols).coerceAtMost(total - 1)
-                    tileViews[below].requestFocus()
+                    focusTile(below)
                 }
                 true
             }
@@ -802,9 +871,9 @@ internal class LibraryOverlay(
     }
 
     private fun focusGridOrEmpty(): Boolean {
-        if (tileViews.isNotEmpty()) {
+        if (displayedApps.isNotEmpty()) {
             val idx = displayedApps.indexOfFirst { it.id == selectedId }.takeIf { it >= 0 } ?: 0
-            return tileViews[idx].requestFocus()
+            return focusTile(idx)
         }
         return emptyPrimaryAction?.requestFocus() ?: false
     }

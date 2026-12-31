@@ -154,6 +154,17 @@ func focused() (string, error) {
 }
 
 func fixtureManifest(pkg, label string) string {
+	var aliases strings.Builder
+	if pkg == fixtures[0] {
+		for i := 0; i < 36; i++ {
+			fmt.Fprintf(&aliases, `<activity-alias android:name=".Grid%d" android:targetActivity="android.app.Activity" android:exported="true" android:label="001 Grid %02d">
+                <intent-filter>
+                    <action android:name="android.intent.action.MAIN"/>
+                    <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+                </intent-filter>
+            </activity-alias>`, i, i)
+		}
+	}
 	return fmt.Sprintf(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="%s">
         <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
@@ -163,9 +174,9 @@ func fixtureManifest(pkg, label string) string {
                     <action android:name="android.intent.action.MAIN"/>
                     <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
                 </intent-filter>
-            </activity>
+            </activity>%s
         </application>
-    </manifest>`, pkg, label)
+    </manifest>`, pkg, label, aliases.String())
 }
 
 func buildFixture(tools, platformJar, keyDir, folder, pkg, label string) (string, error) {
@@ -414,6 +425,29 @@ func runSmoke() error {
 		}
 	}
 	fmt.Println("Recent order and return to dock passed")
+	// Cross the buffered rows, then come back to the original dock app.
+	for _, step := range []struct {
+		key   string
+		count int
+		want  string
+	}{
+		{"DPAD_LEFT", 2, "All apps"},
+		{"DPAD_CENTER", 1, "000 Test 0"},
+		{"DPAD_DOWN", 6, "001 Grid 21"},
+		{"DPAD_UP", 6, "000 Test 0"},
+		{"BACK", 1, "All apps"},
+		{"DPAD_RIGHT", 2, "000 Test 1"},
+	} {
+		for i := 0; i < step.count; i++ {
+			if err := press(step.key); err != nil {
+				return err
+			}
+		}
+		if err := waitFor(focused, step.want); err != nil {
+			return err
+		}
+	}
+	fmt.Println("Offscreen grid navigation passed")
 	if _, err := adb("uninstall", fixtures[1]); err != nil {
 		return err
 	}

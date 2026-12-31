@@ -33,6 +33,13 @@ private fun entry(
 )
 
 fun main() {
+    for (columns in 3..5) {
+        for (row in 0..99) {
+            val window = gridWindow(100 * columns - 1, columns, 100, row * 100, 350)
+            assertTrue(row * columns in window && window.last < 100 * columns - 1, "Visible rows and partial last row")
+            assertTrue(window.count() <= 6 * columns, "Bounded overscan")
+        }
+    }
     val locale = Locale.US
 
     // 1. Duplicate labels resolve independently, self excluded, TV preferred over sideloaded.

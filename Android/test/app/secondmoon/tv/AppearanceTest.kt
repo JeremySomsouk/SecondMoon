@@ -13,6 +13,11 @@ private fun <T> assertEquals(expected: T, actual: T, message: String) {
 }
 
 fun main() {
+    for (theme in SceneTheme.entries) {
+        assertEquals(theme == SceneTheme.ECLIPSE, needsPanorama(theme, false, false), "Only Eclipse loads the panorama")
+        assertTrue(!needsPanorama(theme, true, false), "Local wallpaper releases panorama")
+        assertTrue(!needsPanorama(theme, false, true), "Pending wallpaper suppresses decode")
+    }
     for (count in 1..11) {
         for (focus in 0 until count) {
             val slots = (0 until count).map { Orbit.offset(it, focus, count) }

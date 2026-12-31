@@ -209,3 +209,6 @@ internal object Orbit {
         else Math.floorMod(next, count)
     }
 }
+
+internal fun needsPanorama(theme: SceneTheme, local: Boolean, pending: Boolean): Boolean =
+    theme == SceneTheme.ECLIPSE && !local && !pending

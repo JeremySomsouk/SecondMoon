@@ -192,3 +192,10 @@ internal fun pageTarget(index: Int, size: Int, columns: Int, rows: Int): Int {
     val row = (current / columns + rows).coerceIn(0, (size - 1) / columns)
     return minOf(size - 1, row * columns + current % columns)
 }
+
+/** Visible rows plus one row on each side for continuous D-pad navigation. */
+internal fun gridWindow(size: Int, columns: Int, rowHeight: Int, top: Int, height: Int): IntRange {
+    val first = (top / rowHeight - 1).coerceAtLeast(0)
+    val end = (top + height + rowHeight - 1) / rowHeight + 1
+    return first * columns until minOf(size, end * columns)
+}

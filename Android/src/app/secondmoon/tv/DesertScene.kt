@@ -79,6 +79,7 @@ internal class DesertScene(context: Context) : View(context) {
     private var currentTheme = SceneTheme.ECLIPSE
     private var panorama: Bitmap? = null
     private var loadingPanorama = false
+    private var wallpaperPending = false
     private val panoramaBounds = RectF()
     private val panoramaPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var localWallpaperActive = false
@@ -128,17 +129,19 @@ internal class DesertScene(context: Context) : View(context) {
     fun setSceneTheme(theme: SceneTheme) {
         if (currentTheme == theme) return
         currentTheme = theme
-        loadPanoramaIfNeeded()
+        updatePanorama()
         palette = PALETTES.getValue(theme)
         rebuildShaders()
         invalidateDunesCache()
         invalidate()
     }
 
-    fun setLocalWallpaperMode(active: Boolean) {
-        if (localWallpaperActive == active) return
+    fun setLocalWallpaperMode(active: Boolean, pending: Boolean = false) {
+        if (localWallpaperActive == active && wallpaperPending == pending) return
+        wallpaperPending = pending
         localWallpaperActive = active
-        if (active) invalidateDunesCache() else loadPanoramaIfNeeded()
+        if (active) invalidateDunesCache()
+        updatePanorama()
         invalidate()
     }
 
@@ -155,7 +158,7 @@ internal class DesertScene(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        loadPanoramaIfNeeded()
+        updatePanorama()
         updateRunningState()
     }
 
@@ -171,6 +174,7 @@ internal class DesertScene(context: Context) : View(context) {
 
     override fun onDetachedFromWindow() {
         stopLoop()
+        panorama = null
         invalidateDunesCache()
         super.onDetachedFromWindow()
     }
@@ -236,15 +240,23 @@ internal class DesertScene(context: Context) : View(context) {
     }
 
     // Keep the procedural eclipse as a fast first frame and a low-memory fallback.
-    private fun loadPanoramaIfNeeded() {
-        if (!isAttachedToWindow || localWallpaperActive || currentTheme != SceneTheme.ECLIPSE ||
-            panorama != null || loadingPanorama) return
+    private fun wantsPanorama() = isAttachedToWindow &&
+        needsPanorama(currentTheme, localWallpaperActive, wallpaperPending)
+
+    private fun updatePanorama() {
+        if (!wantsPanorama()) {
+            // A recorded draw may still reference the bitmap. Let Android reclaim it safely.
+            panorama = null
+            return
+        }
+        if (panorama != null || loadingPanorama) return
         loadingPanorama = true
         val res = resources
         AppExecutors.background.execute {
             val image = runCatching { BitmapFactory.decodeResource(res, R.drawable.desert) }.getOrNull()
-            post {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
                 loadingPanorama = false
+                if (!wantsPanorama()) return@post
                 panorama = image
                 if (currentTheme == SceneTheme.ECLIPSE) invalidateDunesCache()
                 invalidate()

@@ -896,6 +896,10 @@ class MainActivity : Activity() {
         toolbar.background = glass(25, style = style)
         clockGroup.visibility = if (next.showHeaderControls) View.VISIBLE else View.INVISIBLE
 
+        val wpPath = next.activeLocalWallpaperPath()
+        if (wpPath != null && wpPath != loadedWallpaperPath) {
+            scene.setLocalWallpaperMode(wallpaperView.drawable != null, pending = true)
+        }
         scene.setSceneTheme(next.effectiveScene(currentHour()))
         if (::idleController.isInitialized) {
             idleController.setMotionEnabled(next.motionEnabled)
@@ -904,7 +908,6 @@ class MainActivity : Activity() {
             scene.animateWind(active && next.motionEnabled && !library.isOpen() && !controlCenter.isOpen() && (!::sandwalk.isInitialized || !sandwalk.isOpen()))
         }
 
-        val wpPath = next.activeLocalWallpaperPath()
         if (wpPath == null) {
             loadedWallpaperPath = null
             wallpaperView.visibility = View.GONE
