@@ -20,7 +20,7 @@ Start each task from the latest `origin/muadib`. The repository root is the dire
 
 ### Where to start
 
-**Next up is v0.4 (glass, animation and themes) and v0.5 (Control Center).** v0.2 app library management and v0.3 privacy locks are implemented with local JVM tests and await emulator/hardware D-pad verification. The table below describes planned scope.
+**Next up is v0.5 (Control Center) and v0.6 (Default Home).** v0.2 app library management, v0.3 privacy locks, and v0.4 scenes/glass/themes are implemented with JVM tests and Android TV emulator verification. The table below describes planned scope.
 
 | Milestone | Outcome |
 | --- | --- |
@@ -153,10 +153,10 @@ Treat each checkbox as a small change that can be reviewed independently. Finish
 
 ### v0.4 · Refine glass, animation and themes
 
-- [ ] Keep the animated desert scene and system clock. Add a local image picker where supported and dimming. Recover from lost file access with the bundled background.
-- [ ] Add wallpaper rotation, day and night variants, glass opacity, accent color and focus intensity. Let users hide labels or nonessential controls while retaining an accessible name and a clear focus indicator.
-- [ ] Evaluate the current 7% enlargement over 125 ms with an immediate high-contrast outline and a short underline. Keep movement interruptible during held keys. Respect system animation settings and offer a motion-free mode.
-- [ ] Keep focus inside open panels, restore the opener on Back and expose meaningful app names and actions to accessibility services. Review long names, right-to-left navigation, font scaling and screen edges.
+- [x] Keep the animated desert scene and system clock. Add a local image picker where supported and dimming. Recover from lost file access with the bundled background.
+- [x] Add wallpaper rotation, day and night variants, glass opacity, accent color and focus intensity. Let users hide labels or nonessential controls while retaining an accessible name and a clear focus indicator.
+- [x] Evaluate the current 7% enlargement over 125 ms with an immediate high-contrast outline and a short underline. Keep movement interruptible during held keys. Respect system animation settings and offer a motion-free mode.
+- [x] Keep focus inside open panels, restore the opener on Back and expose meaningful app names and actions to accessibility services. Review long names, right-to-left navigation, font scaling and screen edges.
 
 **Pass when** the selected app is obvious from across the room on light and dark wallpapers, with motion disabled and with artwork missing. Check a short final grid row and fast direction reversals on a physical remote.
 

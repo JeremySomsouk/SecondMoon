@@ -34,6 +34,8 @@ class DockController(
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
     }
 
+    private val trayOverlay = View(context).apply { background = context.glass(23) }
+
     val trayView: FrameLayout = FrameLayout(context).apply {
         clipToOutline = true
         background = context.glass(23)
@@ -62,6 +64,7 @@ class DockController(
     private var lastLayout = LayoutState()
     private var selectedId: String? = null
     private var motion = true
+    private var glassStyle = GlassStyle()
     private var lockedAppIds = emptySet<String>()
     private var movingAppId: String? = null
     private var preMoveLayout: LayoutState? = null
@@ -70,7 +73,7 @@ class DockController(
 
     init {
         trayView.addView(frostView)
-        trayView.addView(View(context).apply { background = context.glass(23) })
+        trayView.addView(trayOverlay)
         trayView.addView(scrollView, FrameLayout.LayoutParams(-1, -2))
     }
 
@@ -84,6 +87,16 @@ class DockController(
 
     fun setMotion(enabled: Boolean) {
         motion = enabled
+    }
+
+    fun setGlassStyle(style: GlassStyle) {
+        glassStyle = style
+        trayView.background = context.glass(23, focused = false, style = style)
+        trayOverlay.background = context.glass(23, focused = false, style = style)
+        titleView.visibility = if (style.showLabels || movingAppId != null) View.VISIBLE else View.INVISIBLE
+        if (fullCatalog.isNotEmpty()) {
+            render(fullCatalog, lastLayout, requestFocus = strip.hasFocus())
+        }
     }
 
     fun setLockedApps(ids: Set<String>) {
@@ -199,6 +212,7 @@ class DockController(
 
     private fun updateCaptionFor(id: String, catalogEmpty: Boolean, hasHidden: Boolean) {
         val movingId = movingAppId
+        titleView.visibility = if (glassStyle.showLabels || movingId != null) View.VISIBLE else View.INVISIBLE
         if (movingId != null) {
             val movingApp = lastApps.firstOrNull { it.id == movingId }
             val name = movingApp?.name ?: "App"
@@ -228,7 +242,7 @@ class DockController(
             isClickable = true
             contentDescription = "All apps"
             clipToOutline = true
-            background = context.glass(11)
+            background = context.glass(11, focused = false, style = glassStyle)
             val label = context.caption("All apps", 15f).apply {
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
@@ -238,9 +252,9 @@ class DockController(
             setOnFocusChangeListener { _, focused ->
                 foreground = if (focused) GradientDrawable().apply {
                     cornerRadius = context.dp(11).toFloat()
-                    setStroke(context.dp(3), 0xffffb853.toInt())
+                    setStroke(context.dp(glassStyle.focusIntensity.strokeDp), glassStyle.accent.focusStroke)
                 } else null
-                val scale = if (focused) 1.07f else 1f
+                val scale = if (focused) glassStyle.focusIntensity.scale else 1f
                 animate().cancel()
                 if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
                     animate().scaleX(scale).scaleY(scale).setDuration(125).start()
@@ -286,7 +300,7 @@ class DockController(
     }
 
     private fun buildAppTile(app: TvApp, index: Int, totalApps: Int): View {
-        return AppTile(context, app).apply {
+        return AppTile(context, app, glassStyle).apply {
             setOnFocusChangeListener { _, focused ->
                 highlight(focused, motion)
                 if (focused) {

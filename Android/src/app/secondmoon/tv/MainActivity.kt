@@ -27,6 +27,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PICK_ARTWORK = 2001
+        private const val REQUEST_PICK_WALLPAPER = 2002
         private const val STATE_SELECTED = "selected"
         private const val STATE_LIBRARY_OPEN = "library_open"
         private const val STATE_FOLDER_ID = "folder_id"
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
     private val catalog by lazy { AppCatalog(applicationContext) }
     private val layoutStore by lazy { LayoutStore(applicationContext) }
     private val privacyStore by lazy { PrivacyStore(applicationContext) }
+    private val appearanceStore by lazy { AppearanceStore(applicationContext) }
     private val prefs by lazy { getSharedPreferences("scene", MODE_PRIVATE) }
     private val scene by lazy { DesertScene(this) }
     private val launcher by lazy {
@@ -49,15 +51,20 @@ class MainActivity : Activity() {
     }
     private val settings by lazy { control("Settings") { showSettings() } }
 
+    private lateinit var wallpaperView: ImageView
+    private lateinit var dimmingView: View
+    private lateinit var brandLabel: View
+    private lateinit var clockView: TextClock
     private lateinit var dock: DockController
     private lateinit var library: LibraryOverlay
 
     private var layout = LayoutState()
     private var privacy = PrivacyState()
+    private var appearance = AppearanceState()
     private var apps = emptyList<TvApp>()
     private var generation = 0
-    private var motion = true
     private var active = false
+    private var loadedWallpaperPath: String? = null
     private var restoreLibraryOnLoad = false
     private var restoreFolderId: String? = null
     private var pendingArtworkAppId: String? = null
@@ -147,14 +154,22 @@ class MainActivity : Activity() {
         super.onCreate(state)
         layout = layoutStore.load()
         privacy = privacyStore.load()
-        motion = prefs.getBoolean("motion", true)
+        val legacyMotion = prefs.getBoolean("motion", true)
+        appearance = appearanceStore.load(legacyMotionFallback = legacyMotion)
+        if (!appearanceStore.exists()) {
+            val seed = appearance
+            worker.execute { appearanceStore.save(seed) }
+        }
         restoreLibraryOnLoad = state?.getBoolean(STATE_LIBRARY_OPEN, false) == true
         restoreFolderId = state?.getString(STATE_FOLDER_ID)
         pendingArtworkAppId = state?.getString(STATE_PENDING_ARTWORK_APP)
 
         dock = DockController(
             context = this,
-            onOpenLibrary = { library.open(apps, layout) },
+            onOpenLibrary = {
+                scene.animateWind(false)
+                library.open(apps, layout)
+            },
             onLaunchApp = { app -> launchApp(app) },
             onAppLongPress = { app -> showAppActions(app, AppSurface.DOCK, null) },
             onNavigateUp = { settings.requestFocus() },
@@ -163,7 +178,7 @@ class MainActivity : Activity() {
             onMoveCancel = { previous -> applyLayoutUpdate(previous, persist = false) }
         )
         dock.setSelectedId(state?.getString(STATE_SELECTED))
-        dock.setMotion(motion)
+        dock.setMotion(appearance.motionEnabled)
         dock.setLockedApps(if (privacy.hasPin) privacy.lockedApps else emptySet())
 
         library = LibraryOverlay(
@@ -198,18 +213,26 @@ class MainActivity : Activity() {
                 }
             },
             onOpenSettings = { showSettings() },
-            onClose = { dock.focusSelected() }
+            onClose = {
+                scene.animateWind(active && appearance.motionEnabled)
+                dock.focusSelected()
+            }
         )
-        library.setMotion(motion)
+        library.setMotion(appearance.motionEnabled)
         library.setPrivacy(
             lockedIds = if (privacy.hasPin) privacy.lockedApps else emptySet(),
             isLayoutLocked = privacy.isLayoutEditBlocked()
         )
 
         val root = FrameLayout(this)
-        val wallpaper = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        root.addView(wallpaper)
-        root.addView(scene)
+        wallpaperView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        dimmingView = View(this)
+        root.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(scene, FrameLayout.LayoutParams(-1, -1))
+        root.addView(dimmingView, FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
@@ -217,19 +240,21 @@ class MainActivity : Activity() {
             )
         })
 
+        brandLabel = caption("SECOND MOON", 16f).apply {
+            letterSpacing = .26f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        clockView = TextClock(this@MainActivity).apply {
+            textSize = 21f
+            setTextColor(0xffffefdc.toInt())
+            setPadding(dp(20), 0, 0, 0)
+            setShadowLayer(5f, 0f, 2f, Color.BLACK)
+        }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(caption("SECOND MOON", 16f).apply {
-                letterSpacing = .26f
-                typeface = Typeface.DEFAULT_BOLD
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(brandLabel, LinearLayout.LayoutParams(0, -2, 1f))
             addView(settings, LinearLayout.LayoutParams(-2, dp(40)))
-            addView(TextClock(this@MainActivity).apply {
-                textSize = 21f
-                setTextColor(0xffffefdc.toInt())
-                setPadding(dp(20), 0, 0, 0)
-                setShadowLayer(5f, 0f, 2f, Color.BLACK)
-            })
+            addView(clockView)
         }
         settings.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -257,19 +282,7 @@ class MainActivity : Activity() {
         )
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
-
-        worker.execute {
-            val image = BitmapFactory.decodeResource(resources, R.drawable.desert) ?: return@execute
-            // A small fixed sample of the landscape gives the dock diffusion without a live blur pass.
-            val low = Bitmap.createScaledBitmap(image, 36, 20, true)
-            val blur = Bitmap.createBitmap(low, 2, 14, 32, 5)
-            runOnUiThread {
-                if (!isDestroyed) {
-                    wallpaper.setImageBitmap(image)
-                    dock.setFrostBitmap(blur)
-                }
-            }
-        }
+        applyAppearance(appearance, persist = false)
 
         registerReceiver(changes, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -289,7 +302,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         active = true
-        scene.animateWind(motion)
+        val rotated = appearance.advanceRotationIfDue(System.currentTimeMillis(), isResumeEvent = true)
+        if (rotated !== appearance) {
+            applyAppearance(rotated, persist = true)
+        } else {
+            scene.setSceneTheme(appearance.effectiveScene(currentHour()))
+            scene.animateWind(appearance.motionEnabled && !library.isOpen())
+        }
     }
 
     override fun onPause() {
@@ -311,6 +330,25 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_PICK_WALLPAPER) {
+            val uri: Uri = data?.data ?: return
+            if (resultCode != RESULT_OK) return
+            worker.execute {
+                val savedPath = appearanceStore.importWallpaper(uri)
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    if (savedPath == null) {
+                        Toast.makeText(this, "Couldn’t load wallpaper image.", Toast.LENGTH_SHORT).show()
+                        return@runOnUiThread
+                    }
+                    applyAppearance(
+                        appearance.addLocalWallpaper(savedPath, System.currentTimeMillis()),
+                        persist = true
+                    )
+                }
+            }
+            return
+        }
         if (requestCode != REQUEST_PICK_ARTWORK) return
         val targetAppId = pendingArtworkAppId
         pendingArtworkAppId = null
@@ -463,12 +501,86 @@ class MainActivity : Activity() {
         library.update(apps, layout)
     }
 
+    private fun currentHour(): Int =
+        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+
+    private fun applyAppearance(next: AppearanceState, persist: Boolean) {
+        appearance = next
+        if (persist) {
+            prefs.edit().putBoolean("motion", next.motionEnabled).apply()
+            val snapshot = next
+            worker.execute { appearanceStore.save(snapshot) }
+        }
+        val style = GlassStyle(
+            glassOpacityPercent = next.glassOpacityPercent,
+            accent = next.accent,
+            focusIntensity = next.focusIntensity,
+            showLabels = next.showAppLabels
+        )
+        dock.setMotion(next.motionEnabled)
+        dock.setGlassStyle(style)
+        library.setMotion(next.motionEnabled)
+        library.setGlassStyle(style)
+        val dimAlpha = (next.dimmingPercent.coerceIn(0, 70) * 255 / 100)
+        dimmingView.setBackgroundColor(Color.argb(dimAlpha, 0, 0, 0))
+
+        brandLabel.visibility = if (next.showHeaderControls) View.VISIBLE else View.INVISIBLE
+        clockView.visibility = if (next.showHeaderControls) View.VISIBLE else View.GONE
+
+        scene.setSceneTheme(next.effectiveScene(currentHour()))
+        scene.animateWind(active && next.motionEnabled && !library.isOpen())
+
+        val wpPath = next.activeLocalWallpaperPath()
+        if (wpPath == null) {
+            loadedWallpaperPath = null
+            wallpaperView.visibility = View.GONE
+            wallpaperView.setImageDrawable(null)
+            dock.setFrostBitmap(null)
+            scene.setLocalWallpaperMode(false)
+            return
+        }
+        if (wpPath == loadedWallpaperPath && wallpaperView.drawable != null) {
+            wallpaperView.visibility = View.VISIBLE
+            scene.setLocalWallpaperMode(true)
+            return
+        }
+        worker.execute {
+            val bitmap = appearanceStore.loadWallpaperBitmap(wpPath)
+            val blur = bitmap?.let {
+                runCatching {
+                    val low = Bitmap.createScaledBitmap(it, 36, 20, true)
+                    Bitmap.createBitmap(low, 2, 14, 32, 5)
+                }.getOrNull()
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (appearance.activeLocalWallpaperPath() != wpPath) return@runOnUiThread
+                if (bitmap == null) {
+                    loadedWallpaperPath = null
+                    wallpaperView.visibility = View.GONE
+                    wallpaperView.setImageDrawable(null)
+                    dock.setFrostBitmap(null)
+                    scene.setLocalWallpaperMode(false)
+                    applyAppearance(appearance.withFallbackToScene(), persist = true)
+                    Toast.makeText(this, "Wallpaper unavailable. Using native scene.", Toast.LENGTH_SHORT).show()
+                } else {
+                    loadedWallpaperPath = wpPath
+                    wallpaperView.setImageBitmap(bitmap)
+                    wallpaperView.visibility = View.VISIBLE
+                    dock.setFrostBitmap(blur)
+                    scene.setLocalWallpaperMode(true)
+                }
+            }
+        }
+    }
+
     private fun showSettings() {
         val actions = arrayOf(
             updater.actionLabel,
+            "Appearance & themes",
             "Manage apps",
             "Privacy & locks",
-            if (motion) "Turn off motion" else "Turn on motion",
+            if (appearance.motionEnabled) "Turn off motion" else "Turn on motion",
             "Refresh apps",
             "Android TV settings"
         )
@@ -479,10 +591,39 @@ class MainActivity : Activity() {
                     0 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Updates") {
                         updater.checkForUpdates(manual = true)
                     }
-                    1 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Manage apps") {
+                    1 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Appearance & themes") {
+                        AppearanceSettings.show(
+                            activity = this,
+                            stateProvider = { appearance },
+                            onUpdate = { applyAppearance(it, persist = true) },
+                            onPickWallpaper = {
+                                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "image/*"
+                                }
+                                @Suppress("DEPRECATION")
+                                runCatching { startActivityForResult(intent, REQUEST_PICK_WALLPAPER) }.onFailure {
+                                    Toast.makeText(this, "Image picker unavailable.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onClearWallpapers = {
+                                val oldPaths = appearance.localWallpapers
+                                applyAppearance(
+                                    appearance.copy(
+                                        wallpaperSource = WallpaperSource.SCENE,
+                                        localWallpapers = emptyList(),
+                                        activeWallpaperIndex = 0
+                                    ),
+                                    persist = true
+                                )
+                                worker.execute { oldPaths.forEach { appearanceStore.deleteWallpaper(it) } }
+                            }
+                        )
+                    }
+                    2 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Manage apps") {
                         AppActions.showManageApps(this, { layout }, { privacy }, { apps }, actionCallbacks)
                     }
-                    2 -> {
+                    3 -> {
                         if (privacy.hasPin) {
                             requirePin(ProtectedAction.CHANGE_LOCKS, "Privacy & locks") {
                                 PinDialog.showPrivacySettings(this, { privacy }, { apps }, { layout }, { applyPrivacyUpdate(it) })
@@ -491,15 +632,9 @@ class MainActivity : Activity() {
                             PinDialog.showPrivacySettings(this, { privacy }, { apps }, { layout }, { applyPrivacyUpdate(it) })
                         }
                     }
-                    3 -> {
-                        motion = !motion
-                        prefs.edit().putBoolean("motion", motion).apply()
-                        dock.setMotion(motion)
-                        library.setMotion(motion)
-                        scene.animateWind(active && motion)
-                    }
-                    4 -> refresh(invalidateAll = true, targetPackage = null)
-                    5 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
+                    4 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
+                    5 -> refresh(invalidateAll = true, targetPackage = null)
+                    6 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
                         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                             .onFailure { Toast.makeText(this, "Settings unavailable.", Toast.LENGTH_SHORT).show() }
                     }
