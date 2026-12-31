@@ -1,0 +1,10 @@
+.android-signing/
+.build/
+.wrangler/
+dist/
+*.p12
+*.jks
+*.keystore
+.DS_Store
+*.apk
+*.idsig
