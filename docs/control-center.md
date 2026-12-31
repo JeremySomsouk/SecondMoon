@@ -87,7 +87,7 @@ shellcheck scripts/*.sh
 ./scripts/test-android.sh
 ./scripts/build-android.sh
 # Use a fresh disposable TV emulator for the following command.
-python3 scripts/test-tv.py
+go run ./scripts/test-tv
 ```
 
 **Device checks** — Use an API 26 TV image, a recent Google TV device, a low-memory stick and an integrated TV with physical inputs where available. Exercise a sleeping Bluetooth remote, large text, screen reader focus, reduced motion, RTL and a bright wallpaper. Repeat open/close 20 times and verify there are no duplicate panels, lingering callbacks or sustained memory growth. Compare first focus and return latency with the same device before the change. Mark missing hardware coverage as unverified.
