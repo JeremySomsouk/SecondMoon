@@ -30,7 +30,7 @@
     <string name="dock_title">Balk</string>
     <string name="dock_all_apps">Alle apps</string>
     <string name="dock_settings">Instellingen</string>
-    <string name="dock_empty">Geen vastgezette apps. Open Alle apps om favorieten toe te voegen.</string>
+    <string name="dock_empty">Druk op Omhoog om apps te kiezen.</string>
     <string name="dock_hint_default">OK om te openen · Houd OK ingedrukt voor acties · Omlaag voor Sandwalk</string>
     <string name="dock_moving_title">%1$s verplaatsen</string>
     <string name="dock_move_hint">Links/Rechts om te verplaatsen · OK om op te slaan · Terug om te annuleren</string>
@@ -441,7 +441,7 @@
     <string name="backup_info_dir">Opgeslagen in: %1$s</string>
 
     <string name="sandwalk_setup_title">Sandwalk instellen</string>
-    <string name="sandwalk_setup_message">Druk vanaf het dock Omlaag voor een snelkoppelingskaart in 2 stappen (tot 16 routes). Nog geen snelkoppelingen ingesteld.</string>
+    <string name="sandwalk_setup_message">Kies een app en druk op twee pijlen, bijvoorbeeld ↑ en dan →. Druk op het startscherm op ↓ voor Sandwalk en herhaal de twee pijlen om de app te openen.</string>
     <string name="sandwalk_setup_button">Snelkoppelingen instellen</string>
     <string name="sandwalk_menu_button">Sandwalk-menu</string>
     <string name="sandwalk_enable">Sandwalk inschakelen</string>
@@ -492,4 +492,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Niet-beschikbaar vak</string>
     <string name="sandwalk_a11y_root">Sandwalk-snelkoppelingskaart</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">Startscherm</string>
+    <string name="home_apps_count">Startscherm   ·   %1$d van %2$d</string>
+    <string name="home_apps_help">Met OK voeg je apps toe of verwijder je ze. Kies ze in volgorde. Rechts om op te slaan, Terug om te annuleren.</string>
+    <string name="home_apps_full">Verwijder eerst een app.</string>
+    <string name="home_hint">↑  Apps en instellingen     ·     Houd OK vast voor opties     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  Apps en instellingen     ·     ↓  Sandwalk instellen</string>
+    <string name="home_welcome">Welkom bij Second Moon</string>
+    <string name="home_offer">Second Moon openen met de startknop? Kies Second Moon op het volgende scherm of later via Instellingen → Standaard startscherm.</string>
+    <string name="home_later">Later</string>
+    <string name="sandwalk_choose_app">Kies een app</string>
+    <string name="sandwalk_first">1 / 2   ·   Druk op de eerste pijltoets.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s gekozen. Druk op de tweede pijltoets.</string>
+    <string name="sandwalk_instructions">Druk op de startbalk op ↓ voor Sandwalk en dan op %1$s om %2$s te openen.</string>
+    <string name="sandwalk_save_enable">Opslaan en inschakelen</string>
+    <string name="sandwalk_try">De twee pijlen proberen zonder de app te openen?</string>
 </resources>

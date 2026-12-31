@@ -30,7 +30,7 @@
     <string name="dock_title">Dock</string>
     <string name="dock_all_apps">Alle Apps</string>
     <string name="dock_settings">Einstellungen</string>
-    <string name="dock_empty">Keine Apps angeheftet. Öffne Alle Apps, um Favoriten hinzuzufügen.</string>
+    <string name="dock_empty">Drücke Hoch, um Apps auszuwählen.</string>
     <string name="dock_hint_default">OK zum Öffnen · OK halten für Aktionen · Unten für Sandwalk</string>
     <string name="dock_moving_title">%1$s verschieben</string>
     <string name="dock_move_hint">Links/Rechts zum Verschieben · OK zum Speichern · Zurück zum Abbrechen</string>
@@ -441,7 +441,7 @@
     <string name="backup_info_dir">Gespeichert in: %1$s</string>
 
     <string name="sandwalk_setup_title">Sandwalk einrichten</string>
-    <string name="sandwalk_setup_message">Drücke im Dock Unten, um eine 2-stufige Kurzbefehlskarte mit bis zu 16 Routen zu öffnen. Noch keine Routen zugewiesen.</string>
+    <string name="sandwalk_setup_message">Wähle eine App und drücke zwei Pfeile, etwa ↑ und dann →. Drücke auf dem Startbildschirm ↓ für Sandwalk und wiederhole die zwei Pfeile zum Starten.</string>
     <string name="sandwalk_setup_button">Kurzbefehle einrichten</string>
     <string name="sandwalk_menu_button">Sandwalk-Menü</string>
     <string name="sandwalk_enable">Sandwalk aktivieren</string>
@@ -492,4 +492,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Nicht verfügbarer Platz</string>
     <string name="sandwalk_a11y_root">Sandwalk-Kurzbefehlskarte</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">Startbildschirm</string>
+    <string name="home_apps_count">Startbildschirm   ·   %1$d von %2$d</string>
+    <string name="home_apps_help">OK fügt Apps hinzu oder entfernt sie. Wähle die gewünschte Reihenfolge. Rechts zum Speichern, Zurück zum Abbrechen.</string>
+    <string name="home_apps_full">Entferne zuerst eine App.</string>
+    <string name="home_hint">↑  Apps und Einstellungen     ·     OK halten für Optionen     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  Apps und Einstellungen     ·     ↓  Sandwalk einrichten</string>
+    <string name="home_welcome">Willkommen bei Second Moon</string>
+    <string name="home_offer">Soll die Home-Taste Second Moon öffnen? Wähle Second Moon im nächsten Schritt oder später in den Einstellungen unter Standard-Home.</string>
+    <string name="home_later">Später</string>
+    <string name="sandwalk_choose_app">App auswählen</string>
+    <string name="sandwalk_first">1 / 2   ·   Drücke die erste Pfeiltaste.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s gewählt. Drücke die zweite Pfeiltaste.</string>
+    <string name="sandwalk_instructions">Drücke in der Startleiste ↓ für Sandwalk und dann %1$s, um %2$s zu starten.</string>
+    <string name="sandwalk_save_enable">Speichern und aktivieren</string>
+    <string name="sandwalk_try">Beide Pfeiltasten testen, ohne die App zu starten?</string>
 </resources>

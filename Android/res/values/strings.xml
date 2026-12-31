@@ -30,7 +30,7 @@
     <string name="dock_title">Dock</string>
     <string name="dock_all_apps">All apps</string>
     <string name="dock_settings">Settings</string>
-    <string name="dock_empty">No pinned apps. Open All apps to pin favorites.</string>
+    <string name="dock_empty">Press Up to choose your Home apps.</string>
     <string name="dock_hint_default">OK to open · Hold OK for actions · Down for Sandwalk</string>
     <string name="dock_moving_title">Moving %1$s</string>
     <string name="dock_move_hint">Left/Right to move · OK to save · Back to cancel</string>
@@ -442,7 +442,7 @@
     <string name="backup_info_dir">Saved in: %1$s</string>
 
     <string name="sandwalk_setup_title">Set up Sandwalk</string>
-    <string name="sandwalk_setup_message">Press Down from the dock to open a 2-step shortcut map with up to 16 routes. No shortcuts are assigned yet.</string>
+    <string name="sandwalk_setup_message">Launch an app with your remote. Choose an app and press two directions, for example ↑ then →. From Home, press ↓ to open Sandwalk, then repeat your two directions.</string>
     <string name="sandwalk_setup_button">Set up shortcuts</string>
     <string name="sandwalk_menu_button">Sandwalk menu</string>
     <string name="sandwalk_enable">Enable Sandwalk</string>
@@ -493,4 +493,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Unavailable slot</string>
     <string name="sandwalk_a11y_root">Sandwalk shortcut map</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">Home apps</string>
+    <string name="home_apps_count">Home apps   ·   %1$d of %2$d</string>
+    <string name="home_apps_help">OK adds or removes an app. Pick in display order. Move right to save or press Back to cancel.</string>
+    <string name="home_apps_full">Remove an app to make room.</string>
+    <string name="home_hint">↑  Home apps &amp; settings     ·     Hold OK for options     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  Home apps &amp; settings     ·     ↓  Set up Sandwalk shortcuts</string>
+    <string name="home_welcome">Welcome to Second Moon</string>
+    <string name="home_offer">Open Second Moon when you press Home on your remote? Choose Second Moon on the next screen. You can also do this later in Settings → Default Home.</string>
+    <string name="home_later">Not now</string>
+    <string name="sandwalk_choose_app">Choose an app</string>
+    <string name="sandwalk_first">1 / 2   ·   Press the first arrow on your remote.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s selected. Press the second arrow.</string>
+    <string name="sandwalk_instructions">From the Home row, press ↓ to open Sandwalk. Then press %1$s to launch %2$s.</string>
+    <string name="sandwalk_save_enable">Save and enable</string>
+    <string name="sandwalk_try">Try the two directions now without opening the app?</string>
 </resources>

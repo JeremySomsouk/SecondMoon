@@ -24,13 +24,21 @@ Public preview releases are enabled starting at **v0.9.0** via explicit release 
 - **OLED idle mode & resilience (v0.9).** Optional idle scene that fades the clock, dock, and focus indicators while respecting Android Ambient Mode and sleep settings. Rendering pauses when obscured or asleep, and waking restores the previous focus without launching the selected app. Verified with 815 JVM test assertions and Android 14 TV emulator benchmarks in [docs/verification-v0.9.md](docs/verification-v0.9.md); physical TV sign-off remains before `v1.0.0`.
 - **Stay independent of a feed.** There are no sponsored rows, autoplay previews, accounts, analytics SDKs, or recommendations. The catalog works offline.
 
+## Set up your Home screen
+
+The first time you open the dock from your TV’s app list, you can choose **Set as default Home** or **Not now**. Android asks you to confirm on supported TVs. You can return to **Settings → Default Home** later.
+
+**Choose your apps.** Press **Up → OK** on the dock to open **Home apps**, also available in **All apps**. The first row starts with up to five apps in alphabetical order. Press OK to remove or add an app. The numbers show the order on Home. To start over, choose **Clear** and pick up to ten apps in order. Press **Right → Save** to apply or **Back** to cancel. All apps stays available even if you clear the row.
+
+**Make a Sandwalk shortcut.** Press **Down** from the dock and choose an app. Press two arrows, for example **↑** then **→**, and choose **Save and enable**. Practice lets you try those two keys without opening the app. To launch it from Home, press **↓**, release it, then press **↑ →**. The first Down opens the map. Press OK on the map to edit shortcuts, or use **Settings → Second Moon settings → Sandwalk shortcuts**.
+
 ## Remote controls
 
 | Key | Action |
 | --- | --- |
 | Left / Right | Move along the dock, grid, folders, or top controls |
-| Up | Reach **Control Center** and **Settings** from the dock or top grid row |
-| Down | Open **Sandwalk** from the dock (when enabled), or return from top controls to the selected dock tile |
+| Up | Reach **Home apps** from the dock, then move right for **Settings**. From the top grid row, return to filters |
+| Down | Set up or open **Sandwalk** from the dock, or return from top controls to the selected dock tile |
 | OK | Launch an app, expand **All apps**, open a folder, or activate a control |
 | Hold OK | Open app actions (pin, move, folder, rename, artwork, hide, lock, Sandwalk, app info, uninstall). Also available via **Settings → Manage apps** for remotes without reliable long press |
 | Back | Cancel an edit, close the current panel or Sandwalk map, collapse the grid, or exit preview (stays on Home when serving as Default Home) |
@@ -91,7 +99,7 @@ The Android TV workflow builds a development APK, checks all localized pages, an
 go run ./scripts/test-tv
 ```
 
-The test installs three disposable TV apps and Second Moon, checks D-pad launch and return focus, removes the selected fixture, and verifies stock Home. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
+The test installs three disposable TV apps and Second Moon, dismisses the welcome prompt, cancels a Home edit, opens Sandwalk setup, checks D-pad launch and return focus, removes the selected fixture, and verifies stock Home. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
 
 ### Verify with a remote
 

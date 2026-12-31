@@ -31,6 +31,12 @@ object HomeSelectionLogic {
         "This device does not allow changing the default Home app from Second Moon. " +
             "Your original launcher stays untouched, and Second Moon remains available in standalone preview mode."
 
+    fun shouldOfferHome(
+        alreadyOffered: Boolean,
+        isHomeIntent: Boolean,
+        startup: StartupTargetType
+    ): Boolean = !alreadyOffered && !isHomeIntent && startup == StartupTargetType.DOCK
+
     fun planSelectHome(env: HomeEnvironment): SelectHomeAction {
         if (env.isDefaultHome) {
             return if (env.hasHomeSettings) {

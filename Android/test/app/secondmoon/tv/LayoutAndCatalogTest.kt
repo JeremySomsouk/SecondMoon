@@ -81,6 +81,38 @@ fun main() {
     val dockAfterUpgrade = initialLayout.resolvedDock(withSideload)
     assertEquals(4, dockAfterUpgrade.size, "App returns to its dock position after upgrade")
 
+    assertEquals(320 to 180, artworkSize(1920, 1080, true), "16:9 banner")
+    assertEquals(180 to 180, artworkSize(512, 512, true), "Square banner stays square")
+    assertEquals(320 to 80, artworkSize(800, 200, true), "Wide logo keeps its shape")
+    assertEquals(55 to 110, artworkSize(48, 96, false), "Portrait icon")
+    assertEquals(110 to 110, artworkSize(-1, -1, false), "Unknown icon dimensions")
+    assertEquals(320 to 1, artworkSize(Int.MAX_VALUE, 1, true), "Never create a zero-height bitmap")
+
+    val selection = HomeSelection(initialLayout, duringUpgrade)
+    assertEquals(dockDuringUpgrade.map { it.id }, selection.order, "Preview follows visible dock order")
+    assertEquals(initialLayout, selection.save(initialLayout), "Unchanged edits preserve missing positions")
+    selection.clear()
+    assertTrue(selection.toggle(tvB.id) && selection.toggle(tvA.id), "Same labels use component identity")
+    assertTrue(!selection.toggle(game.id), "Cannot add a missing app")
+    val recent = initialLayout.recordLaunch(tvA.id, 1000)
+    val edited = selection.save(recent)
+    assertEquals(listOf(tvB.id, tvA.id, game.id), edited.pinnedApps, "Keep temporary missing pins after explicit choices")
+    assertEquals(recent.launchHistory, edited.launchHistory, "Keep concurrent non-dock changes")
+    assertEquals(listOf(tvA.id, game.id), selection.save(recent.hideApp(tvB.id)).pinnedApps, "Honor newly hidden app")
+    val many = (1..12).map { entry("test$it", ".Tv", "Test $it") }
+    val start = LayoutState().hideApp(many.last().id)
+    val draft = HomeSelection(start, many)
+    assertTrue(!draft.toggle(many.last().id), "Hidden entries excluded")
+    many.take(10).forEach { assertTrue(draft.toggle(it.id), "Add available slot") }
+    assertTrue(!draft.toggle(many[10].id), "Cannot exceed ten apps")
+    assertEquals(10, draft.save(start).dockCapacity, "Grow to explicitly chosen size")
+    assertTrue(draft.toggle(many[2].id) && draft.toggle(many[2].id), "Remove and re-add to reorder")
+    assertEquals(many[2].id, draft.order.last(), "Re-added item is last")
+    assertTrue(start.pinnedApps.isEmpty(), "Draft leaves original untouched")
+    val clear = HomeSelection(initialLayout, withSideload)
+    clear.clear()
+    assertTrue(clear.save(initialLayout).seedIfNeeded(withSideload).pinnedApps.isEmpty(), "Intentional empty row survives restart")
+
     // 3. Full dock replacement and capacity reduction.
     val extra1 = entry("com.e1", ".M", "Music")
     val extra2 = entry("com.e2", ".M", "News")

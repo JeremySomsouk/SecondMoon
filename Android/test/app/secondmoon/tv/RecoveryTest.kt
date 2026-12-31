@@ -13,6 +13,12 @@ private fun <T> assertEquals(expected: T, actual: T, message: String) {
 }
 
 fun main() {
+    assertTrue(HomeSelectionLogic.shouldOfferHome(false, false, StartupTargetType.DOCK), "Offer on first dock launch")
+    assertTrue(!HomeSelectionLogic.shouldOfferHome(true, false, StartupTargetType.DOCK), "Respect dismissal")
+    assertTrue(!HomeSelectionLogic.shouldOfferHome(false, true, StartupTargetType.DOCK), "Skip Home intents")
+    assertTrue(!HomeSelectionLogic.shouldOfferHome(false, false, StartupTargetType.APP), "Skip automatic app launches")
+    assertTrue(!HomeSelectionLogic.shouldOfferHome(false, false, StartupTargetType.ALL_APPS), "Skip library startup")
+
     // 1. HomeSelectionLogic: role request, Home settings fallback, and restricted preview.
     val api34RoleAvailable = HomeEnvironment(
         sdkInt = 34,

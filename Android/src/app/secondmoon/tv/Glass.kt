@@ -38,16 +38,16 @@ internal fun Context.glass(radius: Int, focused: Boolean = false, style: GlassSt
             intArrayOf(style.accent.focusedTop, style.accent.focusedBottom)
         } else {
             intArrayOf(
-                scaleAlpha(0x66cc9977, style.glassOpacityPercent),
-                scaleAlpha(0x98372219.toInt(), style.glassOpacityPercent),
-                scaleAlpha(0xa6231713.toInt(), style.glassOpacityPercent),
+                scaleAlpha(0x66544a47, style.glassOpacityPercent),
+                scaleAlpha(0x98352924.toInt(), style.glassOpacityPercent),
+                scaleAlpha(0xb6171415.toInt(), style.glassOpacityPercent),
             )
         },
     ).apply {
         cornerRadius = dp(radius).toFloat()
         setStroke(
             if (focused) dp(style.focusIntensity.strokeDp.coerceAtMost(3)) else 1,
-            if (focused) Color.WHITE else 0x67ffe0c4,
+            if (focused) Color.WHITE else 0x51ffe0c4,
         )
     }
 
@@ -130,7 +130,7 @@ internal class AppTile(
         val content = if (app.image != null) {
             ImageView(context).apply {
                 setImageBitmap(app.image)
-                scaleType = if (app.banner) ImageView.ScaleType.FIT_XY else ImageView.ScaleType.FIT_CENTER
+                scaleType = ImageView.ScaleType.FIT_CENTER
                 if (!app.banner) setPadding(0, context.dp(12), 0, context.dp(12))
             }
         } else {

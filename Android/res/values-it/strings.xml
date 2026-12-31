@@ -30,7 +30,7 @@
     <string name="dock_title">Barra</string>
     <string name="dock_all_apps">Tutte le app</string>
     <string name="dock_settings">Impostazioni</string>
-    <string name="dock_empty">Nessuna app fissata. Apri Tutte le app per aggiungere i preferiti.</string>
+    <string name="dock_empty">Premi Su per scegliere le app della Home.</string>
     <string name="dock_hint_default">OK per aprire · Tieni premuto OK per azioni · Giù per Sandwalk</string>
     <string name="dock_moving_title">Spostamento di %1$s</string>
     <string name="dock_move_hint">Sinistra/Destra per spostare · OK per salvare · Indietro per annullare</string>
@@ -441,7 +441,7 @@
     <string name="backup_info_dir">Salvato in: %1$s</string>
 
     <string name="sandwalk_setup_title">Configura Sandwalk</string>
-    <string name="sandwalk_setup_message">Premi Giù dal dock per aprire una mappa di scorciatoie a 2 passaggi (fino a 16 percorsi). Nessuna scorciatoia assegnata.</string>
+    <string name="sandwalk_setup_message">Scegli un’app e premi due frecce, ad esempio ↑ e poi →. Dalla Home premi ↓ per aprire Sandwalk e ripeti le due frecce per avviare l’app.</string>
     <string name="sandwalk_setup_button">Configura scorciatoie</string>
     <string name="sandwalk_menu_button">Menu Sandwalk</string>
     <string name="sandwalk_enable">Attiva Sandwalk</string>
@@ -492,4 +492,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Slot non disponibile</string>
     <string name="sandwalk_a11y_root">Mappa scorciatoie Sandwalk</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">App nella Home</string>
+    <string name="home_apps_count">App nella Home   ·   %1$d di %2$d</string>
+    <string name="home_apps_help">OK aggiunge o rimuove le app. Sceglile in ordine. Destra per salvare, Indietro per annullare.</string>
+    <string name="home_apps_full">Rimuovi prima un’app.</string>
+    <string name="home_hint">↑  App e impostazioni     ·     Tieni premuto OK per le opzioni     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  App e impostazioni     ·     ↓  Configura scorciatoie Sandwalk</string>
+    <string name="home_welcome">Benvenuto su Second Moon</string>
+    <string name="home_offer">Vuoi aprire Second Moon con il tasto Home? Seleziona Second Moon nella prossima schermata o più tardi in Impostazioni → Home predefinita.</string>
+    <string name="home_later">Più tardi</string>
+    <string name="sandwalk_choose_app">Scegli un’app</string>
+    <string name="sandwalk_first">1 / 2   ·   Premi la prima freccia del telecomando.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s. Premi la seconda freccia.</string>
+    <string name="sandwalk_instructions">Dalla barra della Home premi ↓ per aprire Sandwalk, poi %1$s per avviare %2$s.</string>
+    <string name="sandwalk_save_enable">Salva e attiva</string>
+    <string name="sandwalk_try">Vuoi provare le due frecce senza aprire l’app?</string>
 </resources>

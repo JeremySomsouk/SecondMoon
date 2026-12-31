@@ -97,6 +97,7 @@ class MainActivity : Activity() {
             if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
         }
     }
+    private val homeApps by lazy { control(getString(R.string.home_apps)) { chooseHomeApps() } }
     private val settings by lazy { control(getString(R.string.dock_settings)) { openControlCenter() } }
 
     private lateinit var wallpaperView: ImageView
@@ -255,13 +256,14 @@ class MainActivity : Activity() {
             },
             onLaunchApp = { app -> launchApp(app) },
             onAppLongPress = { app -> showAppActions(app, AppSurface.DOCK, null) },
-            onNavigateUp = { settings.requestFocus() },
+            onNavigateUp = { homeApps.requestFocus() },
             onSelectionChanged = { },
             onMoveCommit = { next -> applyLayoutUpdate(next, persist = true) },
             onMoveCancel = { previous -> applyLayoutUpdate(previous, persist = false) },
             onNavigateDown = { openSandwalkFromDock() }
         )
         dock.setSelectedId(state?.getString(STATE_SELECTED))
+        dock.setSandwalkReady(sandwalkState.ready)
         dock.setMotion(appearance.motionEnabled)
         dock.setLockedApps(if (privacy.hasPin) privacy.lockedApps else emptySet())
 
@@ -296,6 +298,7 @@ class MainActivity : Activity() {
                     applyLayoutUpdate(layout.restoreAllHidden(), persist = true)
                 }
             },
+            onChooseHomeApps = { chooseHomeApps() },
             onOpenSettings = {
                 returnToLibraryFromControlCenter = true
                 openControlCenter()
@@ -353,9 +356,10 @@ class MainActivity : Activity() {
             layoutProvider = { layout },
             privacyProvider = { privacy },
             onLaunchComponent = { route, componentId -> launchFromSandwalk(route, componentId) },
-            onOpenManagement = { firstDir ->
+            onOpenManagement = { firstDir, selected ->
                 guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
-                    showSandwalkEditor(firstDir)
+                    if (selected == null) showSandwalkEditor(firstDir)
+                    else showPickAppForSandwalkRoute(selected)
                 }
             },
             onClose = {
@@ -398,16 +402,19 @@ class MainActivity : Activity() {
         headerView = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(brandLabel, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(homeApps, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
             addView(settings, LinearLayout.LayoutParams(-2, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clockView)
         }
-        settings.setOnKeyListener { _, keyCode, event ->
+        val returnToDock = View.OnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 dock.focusSelected()
             } else {
                 false
             }
         }
+        settings.setOnKeyListener(returnToDock)
+        homeApps.setOnKeyListener(returnToDock)
         root.addView(headerView, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(48), dp(28), dp(48), 0)
         })
@@ -416,16 +423,19 @@ class MainActivity : Activity() {
         root.addView(
             dock.trayView,
             FrameLayout.LayoutParams(width, dp(112), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(33)
+                bottomMargin = dp(52)
             }
         )
         dock.titleView.minimumHeight = dp(38)
         root.addView(
             dock.titleView,
             FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(149)
+                bottomMargin = dp(168)
             }
         )
+        root.addView(dock.hintView, FrameLayout.LayoutParams(width, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(21)
+        })
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
         root.addView(controlCenter.rootView, FrameLayout.LayoutParams(-1, -1))
         root.addView(sandwalk.rootView, FrameLayout.LayoutParams(-1, -1))
@@ -433,7 +443,7 @@ class MainActivity : Activity() {
         idleController = IdleController(
             activity = this,
             worker = worker,
-            fadeViews = listOf(headerView, dock.titleView, dock.trayView, library.rootView, controlCenter.rootView),
+            fadeViews = listOf(headerView, dock.titleView, dock.trayView, dock.hintView, library.rootView, controlCenter.rootView),
             initialMotionEnabled = appearance.motionEnabled,
             onRenderAllowedChanged = { allowed -> applySceneRenderState(allowed) }
         )
@@ -576,7 +586,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == REQUEST_HOME_ROLE) {
-            val isNowDefault = resultCode == RESULT_OK && homeRoleHelper.isDefaultHome()
+            val isNowDefault = homeRoleHelper.isDefaultHome()
             val message = getString(
                 if (isNowDefault) R.string.main_home_set_success else R.string.main_home_kept_current
             )
@@ -729,6 +739,10 @@ class MainActivity : Activity() {
                 } else {
                     library.update(apps, layout)
                     evaluateStartupOnce(next)
+                    if (firstRender && isColdEntry && active && !isFinishing && !library.isOpen() &&
+                        !controlCenter.isOpen() && !sandwalk.isOpen() && !dock.isMoving()) {
+                        offerHomeOnce()
+                    }
                 }
             }
         }
@@ -817,6 +831,7 @@ class MainActivity : Activity() {
             focusIntensity = next.focusIntensity,
             showLabels = next.showAppLabels
         )
+        homeApps.applyStyle(style)
         settings.applyStyle(style)
         dock.setMotion(next.motionEnabled)
         dock.setGlassStyle(style)
@@ -971,6 +986,46 @@ class MainActivity : Activity() {
             }
             crashHandlerInstalled = true
         }
+    }
+
+    private fun chooseHomeApps() {
+        if (privacy.isLayoutEditBlocked()) {
+            Toast.makeText(this, R.string.library_layout_locked_toast, Toast.LENGTH_SHORT).show()
+            return
+        }
+        requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.home_apps)) {
+            showHomeAppsDialog(apps, layout, dock.style) { draft ->
+                applyLayoutUpdate(draft.save(layout), persist = true)
+                if (library.isOpen()) library.close() else dock.focusSelected()
+            }
+        }
+    }
+
+    private fun offerHomeOnce() {
+        val key = "home_offer_seen"
+        val shouldOffer = HomeSelectionLogic.shouldOfferHome(
+            alreadyOffered = prefs.getBoolean(key, false),
+            isHomeIntent = homeRoleHelper.isHomeIntent(intent),
+            startup = startupPreference.type
+        )
+        if (!shouldOffer) return
+        val environment = homeRoleHelper.probe()
+        if (environment.isDefaultHome) return
+        val supported = HomeSelectionLogic.planSelectHome(environment) !is SelectHomeAction.KeepPreviewWithLimitation
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.home_welcome)
+            .setMessage(if (supported) R.string.home_offer else R.string.home_restricted_preview_message)
+            .setNegativeButton(R.string.home_later, null)
+        if (supported) {
+            dialog.setPositiveButton(R.string.home_set_default) { _, _ ->
+                requirePin(ProtectedAction.MANAGE_SETTINGS, getString(R.string.cc_default_home)) {
+                    requestDefaultHomeSelection()
+                }
+            }
+        }
+        val shown = dialog.show()
+        shown.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()
+        prefs.edit().putBoolean(key, true).apply()
     }
 
     private fun requestDefaultHomeSelection() {
@@ -1383,6 +1438,7 @@ class MainActivity : Activity() {
                         appearance = nextAppearance
                         startupPreference = nextStartup
                         sandwalkState = nextSandwalk
+                        dock.setSandwalkReady(sandwalkState.ready)
                         applyAppearance(appearance, persist = false)
                         val keepDockFocus = !library.isOpen() && !controlCenter.isOpen() && !sandwalk.isOpen()
                         dock.updateCatalogAndRender(apps, layout, requestFocus = keepDockFocus)
@@ -1407,8 +1463,12 @@ class MainActivity : Activity() {
     private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     private fun openSandwalkFromDock(): Boolean {
-        if (!sandwalkState.enabled || dock.isMoving() || library.isOpen() || controlCenter.isOpen()) {
+        if (dock.isMoving() || library.isOpen() || controlCenter.isOpen()) {
             return false
+        }
+        if (!sandwalkState.ready) {
+            showSandwalkSettingsEntry()
+            return true
         }
         val opened = sandwalk.open(practice = false, initialHeld = setOf(SandwalkDirection.DOWN))
         if (!opened) return false
@@ -1453,6 +1513,7 @@ class MainActivity : Activity() {
 
     private fun applySandwalkUpdate(next: SandwalkState) {
         sandwalkState = next
+        dock.setSandwalkReady(next.ready)
         val snapshot = next
         worker.execute { sandwalkStore.save(snapshot) }
         if (::sandwalk.isInitialized) sandwalk.refreshIfOpen()
@@ -1480,59 +1541,92 @@ class MainActivity : Activity() {
     }
 
     private fun showSandwalkSettingsEntry() {
-        val visited = prefs.getBoolean("sandwalk_visited", false)
-        if (!visited && sandwalkState.assignedCount == 0) {
-            prefs.edit().putBoolean("sandwalk_visited", true).apply()
+        if (sandwalkState.assignedCount == 0) {
             AlertDialog.Builder(this)
                 .setTitle(R.string.sandwalk_setup_title)
                 .setMessage(R.string.sandwalk_setup_message)
-                .setPositiveButton(R.string.sandwalk_setup_button) { _, _ ->
-                    guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
-                        if (!sandwalkState.enabled) applySandwalkUpdate(sandwalkState.setEnabled(true))
-                        showSandwalkEditor(filterFirst = null)
-                    }
-                }
-                .setNeutralButton(R.string.sandwalk_menu_button) { _, _ -> showSandwalkMenu() }
+                .setPositiveButton(R.string.sandwalk_choose_app) { _, _ -> chooseShortcutApp() }
                 .setNegativeButton(R.string.action_cancel, null)
                 .show()
             return
         }
-        prefs.edit().putBoolean("sandwalk_visited", true).apply()
-        showSandwalkMenu()
-    }
-
-    private fun showSandwalkMenu() {
         val enableLabel = getString(if (sandwalkState.enabled) R.string.sandwalk_disable else R.string.sandwalk_enable)
         val items = arrayOf(
-            enableLabel,
+            getString(R.string.sandwalk_choose_app),
             getString(R.string.sandwalk_edit_count, sandwalkState.assignedCount),
-            getString(R.string.sandwalk_hub_practice)
+            getString(R.string.sandwalk_hub_practice),
+            enableLabel
         )
         AlertDialog.Builder(this)
-            .setTitle(R.string.sandwalk_hub_title)
+            .setTitle(getString(R.string.sandwalk_hub_title) + " · " +
+                getString(if (sandwalkState.enabled) R.string.action_on else R.string.action_off))
             .setItems(items) { _, choice ->
                 when (choice) {
-                    0 -> guardSandwalkEdit(enableLabel) {
+                    0 -> chooseShortcutApp()
+                    1 -> guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
+                        showSandwalkEditor(filterFirst = null)
+                    }
+                    2 -> practiceSandwalk()
+                    3 -> guardSandwalkEdit(enableLabel) {
                         val next = !sandwalkState.enabled
                         applySandwalkUpdate(sandwalkState.setEnabled(next))
                         val msg = if (next) R.string.sandwalk_enabled_toast else R.string.sandwalk_disabled_toast
                         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                     }
-                    1 -> guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
-                        showSandwalkEditor(filterFirst = null)
-                    }
-                    2 -> {
-                        val restoreId = dockIdBeforeControlCenter ?: dock.getSelectedId()
-                        if (controlCenter.isOpen()) controlCenter.close()
-                        dockIdBeforeSandwalk = restoreId
-                        idleController.setObscured(true)
-                        scene.animateWind(false)
-                        if (sandwalk.open(practice = true)) updateBackgroundFocusability()
-                    }
                 }
             }
             .setNegativeButton(R.string.action_close, null)
             .show()
+    }
+
+    private fun practiceSandwalk(suggested: SandwalkRoute? = null) {
+        val restoreId = dockIdBeforeSandwalk ?: dockIdBeforeControlCenter ?: dock.getSelectedId()
+        if (controlCenter.isOpen()) controlCenter.close()
+        if (library.isOpen()) library.close()
+        dockIdBeforeSandwalk = restoreId
+        idleController.setObscured(true)
+        scene.animateWind(false)
+        if (sandwalk.open(practice = true, suggested = suggested)) updateBackgroundFocusability()
+    }
+
+    private fun chooseShortcutApp() {
+        guardSandwalkEdit(getString(R.string.sandwalk_edit_title)) {
+            val choices = visibleApps(apps, layout)
+            if (choices.isEmpty()) {
+                Toast.makeText(this, R.string.sandwalk_no_visible_apps, Toast.LENGTH_SHORT).show()
+                return@guardSandwalkEdit
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.sandwalk_choose_app)
+                .setItems(choices.map { it.name }.toTypedArray()) { _, index -> recordShortcut(choices[index]) }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+        }
+    }
+
+    private fun recordShortcut(app: TvApp) {
+        val name = CatalogLogic.effectiveLabel(app.entry, layout.customLabels)
+        var first: SandwalkDirection? = null
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.sandwalk_assign_app_title, name))
+            .setMessage(getString(R.string.sandwalk_first))
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        dialog.setOnKeyListener { _, key, event ->
+            val direction = keyCodeToDirection(key) ?: return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val previous = first
+                if (previous == null) {
+                    first = direction
+                    dialog.setMessage(getString(R.string.sandwalk_second, direction.arrow, label(direction)))
+                } else {
+                    dialog.dismiss()
+                    confirmAndAssignSandwalk(SandwalkRoute(previous, direction), app)
+                }
+            }
+            true
+        }
+        dialog.show()
     }
 
     private fun showSandwalkEditor(filterFirst: SandwalkDirection?) {
@@ -1548,19 +1642,19 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(title)
             .setItems(labels) { _, index ->
-                showPickAppForSandwalkRoute(routes[index], filterFirst)
+                showPickAppForSandwalkRoute(routes[index])
             }
             .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
-    private fun showPickAppForSandwalkRoute(route: SandwalkRoute, returnFilter: SandwalkDirection?) {
-        val visible = apps.filter { it.id !in layout.hiddenApps }
+    private fun showPickAppForSandwalkRoute(route: SandwalkRoute) {
+        val visible = visibleApps(apps, layout)
         val currentAssigned = sandwalkState.componentAt(route)
         val routeText = routeLabel(route)
         val items = ArrayList<String>(visible.size + 1)
         if (currentAssigned != null) items.add(getString(R.string.sandwalk_clear_route))
-        visible.forEach { items.add(CatalogLogic.effectiveLabel(it.entry, layout.customLabels)) }
+        visible.forEach { items.add(it.name) }
         if (items.isEmpty()) {
             Toast.makeText(this, R.string.sandwalk_no_visible_apps, Toast.LENGTH_SHORT).show()
             return
@@ -1575,50 +1669,45 @@ class MainActivity : Activity() {
                     return@setItems
                 }
                 val chosen = visible[index - offset]
-                confirmAndAssignSandwalk(route, chosen) {
-                    showSandwalkEditor(returnFilter)
-                }
+                confirmAndAssignSandwalk(route, chosen)
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 
     private fun openAssignSandwalkForApp(app: TvApp) {
-        guardSandwalkEdit(getString(R.string.app_action_assign_sandwalk)) {
-            val labels = SandwalkRoute.ALL.map { route ->
-                getString(R.string.sandwalk_route_row, routeLabel(route), sandwalkSlotLabel(route))
-            }.toTypedArray()
-            val name = CatalogLogic.effectiveLabel(app.entry, layout.customLabels)
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.sandwalk_assign_app_title, name))
-                .setItems(labels) { _, index ->
-                    confirmAndAssignSandwalk(SandwalkRoute.ALL[index], app)
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-        }
+        guardSandwalkEdit(getString(R.string.app_action_assign_sandwalk)) { recordShortcut(app) }
     }
 
-    private fun confirmAndAssignSandwalk(route: SandwalkRoute, targetApp: TvApp, onDone: (() -> Unit)? = null) {
-        val newName = CatalogLogic.effectiveLabel(targetApp.entry, layout.customLabels)
-        val routeText = routeLabel(route)
-        val existingId = sandwalkState.componentAt(route)
-        if (existingId != null && existingId != targetApp.id) {
-            val existingLabel = sandwalkSlotLabel(route)
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.sandwalk_replace_title, routeText))
-                .setMessage(getString(R.string.sandwalk_replace_message, existingLabel, newName))
-                .setPositiveButton(R.string.sandwalk_replace_action) { _, _ ->
-                    applySandwalkUpdate(sandwalkState.assign(route, targetApp.id))
-                    Toast.makeText(this, getString(R.string.sandwalk_assigned_toast, routeText, newName), Toast.LENGTH_SHORT).show()
-                    onDone?.invoke()
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-            return
+    private fun confirmAndAssignSandwalk(route: SandwalkRoute, targetApp: TvApp) {
+        val name = CatalogLogic.effectiveLabel(targetApp.entry, layout.customLabels)
+        val replace = sandwalkState.componentAt(route)?.let { it != targetApp.id } == true
+        val message = buildString {
+            if (replace) appendLine(getString(R.string.sandwalk_replace_message, sandwalkSlotLabel(route), name))
+            append(getString(R.string.sandwalk_instructions, routeLabel(route), name))
         }
-        applySandwalkUpdate(sandwalkState.assign(route, targetApp.id))
-        Toast.makeText(this, getString(R.string.sandwalk_assigned_toast, routeText, newName), Toast.LENGTH_SHORT).show()
-        onDone?.invoke()
+        val saveLabel = when {
+            !sandwalkState.enabled -> R.string.sandwalk_save_enable
+            replace -> R.string.sandwalk_replace_action
+            else -> R.string.action_save
+        }
+        AlertDialog.Builder(this)
+            .setTitle("${getString(R.string.sandwalk_hub_title)}   ·   ${route.compactLabel}")
+            .setMessage(message)
+            .setPositiveButton(saveLabel) { _, _ ->
+                if (targetApp.id in layout.hiddenApps || apps.none { it.id == targetApp.id }) {
+                    Toast.makeText(this, R.string.sandwalk_target_missing, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                applySandwalkUpdate(sandwalkState.assign(route, targetApp.id).setEnabled(true))
+                AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.sandwalk_assigned_toast, routeLabel(route), name))
+                    .setMessage(R.string.sandwalk_try)
+                    .setPositiveButton(R.string.sandwalk_hub_practice) { _, _ -> practiceSandwalk(route) }
+                    .setNegativeButton(R.string.action_close, null)
+                    .show()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
     }
 }

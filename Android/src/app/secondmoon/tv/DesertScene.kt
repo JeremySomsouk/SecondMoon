@@ -3,11 +3,13 @@ package app.secondmoon.tv
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import android.view.Choreographer
@@ -75,6 +77,10 @@ internal class DesertScene(context: Context) : View(context) {
     private var dunesBitmapTheme: SceneTheme? = null
 
     private var currentTheme = SceneTheme.ECLIPSE
+    private var panorama: Bitmap? = null
+    private var loadingPanorama = false
+    private val panoramaBounds = RectF()
+    private val panoramaPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var localWallpaperActive = false
     private var palette = PALETTES.getValue(SceneTheme.ECLIPSE)
 
@@ -122,6 +128,7 @@ internal class DesertScene(context: Context) : View(context) {
     fun setSceneTheme(theme: SceneTheme) {
         if (currentTheme == theme) return
         currentTheme = theme
+        loadPanoramaIfNeeded()
         palette = PALETTES.getValue(theme)
         rebuildShaders()
         invalidateDunesCache()
@@ -131,7 +138,7 @@ internal class DesertScene(context: Context) : View(context) {
     fun setLocalWallpaperMode(active: Boolean) {
         if (localWallpaperActive == active) return
         localWallpaperActive = active
-        if (active) invalidateDunesCache()
+        if (active) invalidateDunesCache() else loadPanoramaIfNeeded()
         invalidate()
     }
 
@@ -148,6 +155,7 @@ internal class DesertScene(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        loadPanoramaIfNeeded()
         updateRunningState()
     }
 
@@ -227,6 +235,23 @@ internal class DesertScene(context: Context) : View(context) {
         return bmp
     }
 
+    // Keep the procedural eclipse as a fast first frame and a low-memory fallback.
+    private fun loadPanoramaIfNeeded() {
+        if (!isAttachedToWindow || localWallpaperActive || currentTheme != SceneTheme.ECLIPSE ||
+            panorama != null || loadingPanorama) return
+        loadingPanorama = true
+        val res = resources
+        AppExecutors.background.execute {
+            val image = runCatching { BitmapFactory.decodeResource(res, R.drawable.desert) }.getOrNull()
+            post {
+                loadingPanorama = false
+                panorama = image
+                if (currentTheme == SceneTheme.ECLIPSE) invalidateDunesCache()
+                invalidate()
+            }
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val canAnimate = shouldRun()
         if (running && !canAnimate) {
@@ -237,15 +262,20 @@ internal class DesertScene(context: Context) : View(context) {
 
         if (width <= 0 || height <= 0) return
 
+        val photo = if (!localWallpaperActive && currentTheme == SceneTheme.ECLIPSE) panorama else null
+        if (photo != null) {
+            val scale = maxOf(width.toFloat() / photo.width, height.toFloat() / photo.height)
+            val x = (width - photo.width * scale) / 2f
+            val y = (height - photo.height * scale) / 2f
+            panoramaBounds.set(x, y, width - x, height - y)
+            canvas.drawBitmap(photo, null, panoramaBounds, panoramaPaint)
+        }
+        val hasPhoto = localWallpaperActive || photo != null
         canvas.save()
         canvas.scale(width / 960f, height / 540f)
 
-        if (!localWallpaperActive) {
+        if (!hasPhoto) {
             drawBackdrop(canvas, t)
-        }
-
-        // Drifting glint, atmospheric waves, and sand grains.
-        if (currentTheme != SceneTheme.ECLIPSE || !localWallpaperActive) {
             val glintShiftX = if (running) 17f * sin(t * 0.31f) else 0f
             val glintShiftY = if (running) -12f * sin(t * 0.31f) else 0f
             val glintAlpha = 34 + (if (running) (22f * sin(t * 0.63f)).toInt() else 10)
@@ -253,23 +283,23 @@ internal class DesertScene(context: Context) : View(context) {
                 canvas = canvas,
                 x = palette.sunX + palette.sunRadius * 0.6f + glintShiftX,
                 y = palette.sunY - palette.sunRadius * 0.35f + glintShiftY,
-                w = if (localWallpaperActive) 95f else 130f,
-                h = if (localWallpaperActive) 85f else 112f,
-                opacity = if (localWallpaperActive) glintAlpha / 2 else glintAlpha,
+                w = 130f,
+                h = 112f,
+                opacity = glintAlpha,
             )
         }
 
-        if (!localWallpaperActive || running) {
+        if (!hasPhoto || running) {
             val waveCount = if (currentTheme == SceneTheme.SOLAR_STORM) 16 else 13
             val tWave = t * 0.38f
             val tWaveH = t * 0.4f
             for (i in 0..waveCount) {
                 val x = ((i * 197f + t * (8f + (i % 4))) % 1350f) - 190f
                 val y = 321f + 12f * sin(i + tWave) + (i % 3) * 13f - x * 0.028f
-                val alpha = if (localWallpaperActive) (10 + i / 2) else (20 + i)
+                val alpha = if (hasPhoto) (10 + i / 2) else (20 + i)
                 drawGlow(canvas, x, y, 143f, 12f + 6f * sin(tWaveH + i), alpha)
             }
-            val grainCount = if (localWallpaperActive) GRAIN_COUNT / 2 else GRAIN_COUNT
+            val grainCount = if (hasPhoto) GRAIN_COUNT / 2 else GRAIN_COUNT
             val tGrain1 = t * 0.94f
             val tGrain2 = t * 1.6f
             for (idx in 0 until grainCount) {
@@ -278,7 +308,7 @@ internal class DesertScene(context: Context) : View(context) {
                 val x = (gx + t * (10f + 48f * d)) % 1040f - 40f
                 val y = grainY[idx] + d * (9f * sin(tGrain1 + gx) + 6f * sin(x * 0.022f))
                 val baseAlpha = (d * (92f + 80f * sin(tGrain2 + gx))).toInt().coerceIn(0, 255)
-                sandPaint.alpha = if (localWallpaperActive) baseAlpha / 2 else baseAlpha
+                sandPaint.alpha = if (hasPhoto) baseAlpha / 2 else baseAlpha
                 canvas.drawCircle(x, y, grainRadius[idx], sandPaint)
             }
         }

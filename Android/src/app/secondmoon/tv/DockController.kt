@@ -37,6 +37,23 @@ internal class DockController(
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
     }
 
+    val hintView = context.caption("", 12f).apply {
+        gravity = Gravity.CENTER
+        setTextColor(0xffefd9c1.toInt())
+    }
+    private var sandwalkReady = false
+    val style: GlassStyle get() = glassStyle
+
+    fun setSandwalkReady(ready: Boolean) {
+        sandwalkReady = ready
+        updateHint()
+    }
+
+    private fun updateHint() {
+        hintView.visibility = if (glassStyle.showLabels && movingAppId == null) View.VISIBLE else View.INVISIBLE
+        hintView.setText(if (sandwalkReady) R.string.home_hint else R.string.home_hint_setup)
+    }
+
     private val trayOverlay = View(context).apply { background = context.glass(23) }
 
     val trayView: FrameLayout = FrameLayout(context).apply {
@@ -103,6 +120,7 @@ internal class DockController(
 
     fun setGlassStyle(style: GlassStyle) {
         glassStyle = style
+        updateHint()
         trayView.background = context.glass(23, focused = false, style = style)
         trayOverlay.background = context.glass(23, focused = false, style = style)
         allAppsFocusRing.setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
@@ -251,6 +269,7 @@ internal class DockController(
     private fun activeLayoutEntries(catalog: List<TvApp>): List<CatalogEntry> = catalog.map { it.entry }
 
     private fun updateCaptionFor(id: String, catalogEmpty: Boolean, hasHidden: Boolean) {
+        updateHint()
         val movingId = movingAppId
         titleView.visibility = if (glassStyle.showLabels || movingId != null) View.VISIBLE else View.INVISIBLE
         if (movingId != null) {
@@ -262,6 +281,7 @@ internal class DockController(
         when {
             id == ALL_APPS_ID && catalogEmpty -> titleView.text = context.getString(R.string.dock_empty_catalog)
             id == ALL_APPS_ID && lastApps.isEmpty() && hasHidden -> titleView.text = context.getString(R.string.dock_all_hidden)
+            id == ALL_APPS_ID && lastApps.isEmpty() -> titleView.text = context.getString(R.string.dock_empty)
             id == ALL_APPS_ID -> titleView.text = context.getString(R.string.dock_all_apps)
             else -> {
                 val app = lastApps.firstOrNull { it.id == id }
@@ -292,7 +312,9 @@ internal class DockController(
             contentDescription = allAppsLabel
             clipToOutline = true
             background = context.glass(11, focused = false, style = glassStyle)
-            val label = context.caption(allAppsLabel, 15f).apply {
+            val label = context.caption(allAppsLabel, 14f).apply {
+                setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.apps_grid, 0, 0)
+                compoundDrawablePadding = context.dp(6)
                 setSingleLine(false)
                 maxLines = 2
                 gravity = Gravity.CENTER

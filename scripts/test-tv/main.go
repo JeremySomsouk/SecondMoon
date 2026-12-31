@@ -125,11 +125,28 @@ func parseFocused(xmlData []byte) (string, error) {
 	}
 }
 
-func focused() (string, error) {
+func hierarchy() (string, error) {
 	if _, err := adb("shell", "uiautomator", "dump", uiDumpPath); err != nil {
 		return "", err
 	}
-	out, err := adb("shell", "cat", uiDumpPath)
+	return adb("shell", "cat", uiDumpPath)
+}
+
+func waitForUI(fragment string) error {
+	return waitFor(func() (string, error) {
+		doc, err := hierarchy()
+		if err != nil {
+			return "", err
+		}
+		if strings.Contains(doc, fragment) {
+			return fragment, nil
+		}
+		return "missing", nil
+	}, fragment)
+}
+
+func focused() (string, error) {
+	out, err := hierarchy()
 	if err != nil {
 		return "", err
 	}
@@ -254,6 +271,36 @@ func runSmoke() error {
 		return err
 	}
 	if _, err := adb("shell", "am", "start", "-W", "-n", launcherPkg+"/.MainActivity"); err != nil {
+		return err
+	}
+
+	// Use Back on the first-run offer so the smoke test never changes the system launcher.
+	if err := waitForUI("Welcome to Second Moon"); err != nil {
+		return err
+	}
+	if err := press("BACK"); err != nil {
+		return err
+	}
+	if err := waitFor(focused, "000 Test 0"); err != nil {
+		return err
+	}
+	// The disposable English TV image starts with no shortcuts and a seeded dock.
+	for _, step := range []struct{ key, marker string }{
+		{"DPAD_UP", "Home apps"},
+		{"DPAD_CENTER", "OK adds or removes"},
+		{"DPAD_CENTER", "000 Test 0, Pin to dock"},
+		{"BACK", "Home apps"},
+		{"DPAD_DOWN", "000 Test 0"},
+		{"DPAD_DOWN", "Set up Sandwalk"},
+	} {
+		if err := press(step.key); err != nil {
+			return err
+		}
+		if err := waitForUI(step.marker); err != nil {
+			return err
+		}
+	}
+	if err := press("BACK"); err != nil {
 		return err
 	}
 

@@ -263,3 +263,35 @@ data class LayoutState(
 
     fun clearLaunchHistory(): LayoutState = copy(launchHistory = emptyMap())
 }
+
+/** An isolated draft. Back discards it and Save merges only the dock into the latest layout. */
+internal class HomeSelection(layout: LayoutState, entries: List<CatalogEntry>) {
+    private val choices = entries.mapTo(mutableSetOf()) { it.id } - layout.hiddenApps
+    private val original = layout.resolvedDock(entries).map { it.id }
+    var order: List<String> = original
+        private set
+
+    fun toggle(id: String): Boolean {
+        if (id !in choices) return false
+        order = when {
+            id in order -> order - id
+            order.size < LayoutState.MAX_DOCK_CAPACITY -> order + id
+            else -> return false
+        }
+        return true
+    }
+
+    fun clear() { order = emptyList() }
+
+    fun save(current: LayoutState): LayoutState {
+        if (order == original) return current
+        val selected = order.filterNot { it in current.hiddenApps }
+        // Packages temporarily missing during an update must not displace the new choices.
+        val missing = current.pinnedApps.filterNot { it in choices || it in current.hiddenApps }
+        return current.copy(
+            initialized = true,
+            pinnedApps = selected + missing,
+            dockCapacity = maxOf(current.dockCapacity, selected.size)
+        )
+    }
+}

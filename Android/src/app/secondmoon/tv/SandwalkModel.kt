@@ -62,6 +62,8 @@ data class SandwalkState(
         const val CURRENT_SCHEMA_VERSION = 1
     }
 
+    val ready: Boolean get() = enabled && routes.isNotEmpty()
+
     val assignedCount: Int
         get() = routes.size
 
@@ -132,6 +134,9 @@ data class SandwalkSession(
     val heldDirections: Set<SandwalkDirection> = emptySet(),
     val statusMessage: String? = null
 ) {
+    fun selectedRoute(): SandwalkRoute? =
+        if (phase == SandwalkPhase.PATH && first != null && second != null) SandwalkRoute(first, second) else null
+
     val isOpen: Boolean
         get() = phase != SandwalkPhase.CLOSED
 }

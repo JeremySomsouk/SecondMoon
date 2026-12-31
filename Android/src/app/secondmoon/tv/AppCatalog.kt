@@ -206,26 +206,15 @@ internal class AppCatalog(context: Context) {
     }
 
     private fun thumbnail(icon: Drawable, wide: Boolean): Bitmap {
-        val targetW = if (wide) 320 else 110
-        val targetH = if (wide) 180 else 110
-        val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-        if (wide) {
-            icon.setBounds(0, 0, targetW, targetH)
-        } else {
-            val iw = icon.intrinsicWidth
-            val ih = icon.intrinsicHeight
-            if (iw > 0 && ih > 0 && iw != ih) {
-                val scale = minOf(targetW.toFloat() / iw, targetH.toFloat() / ih)
-                val dw = (iw * scale).toInt().coerceAtLeast(1)
-                val dh = (ih * scale).toInt().coerceAtLeast(1)
-                val left = (targetW - dw) / 2
-                val top = (targetH - dh) / 2
-                icon.setBounds(left, top, left + dw, top + dh)
-            } else {
-                icon.setBounds(0, 0, targetW, targetH)
-            }
+        val (w, h) = artworkSize(icon.intrinsicWidth, icon.intrinsicHeight, wide)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val original = icon.copyBounds()
+        try {
+            icon.setBounds(0, 0, w, h)
+            icon.draw(Canvas(bitmap))
+        } finally {
+            icon.bounds = original
         }
-        icon.draw(Canvas(bitmap))
         return bitmap
     }
 }

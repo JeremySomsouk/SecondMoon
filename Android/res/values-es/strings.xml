@@ -30,7 +30,7 @@
     <string name="dock_title">Barra</string>
     <string name="dock_all_apps">Todas las apps</string>
     <string name="dock_settings">Ajustes</string>
-    <string name="dock_empty">No hay apps fijadas. Abre Todas las apps para añadir favoritas.</string>
+    <string name="dock_empty">Pulsa Arriba para elegir tus apps de inicio.</string>
     <string name="dock_hint_default">OK para abrir · Mantén OK para acciones · Abajo para Sandwalk</string>
     <string name="dock_moving_title">Moviendo %1$s</string>
     <string name="dock_move_hint">Izquierda/Derecha para mover · OK para guardar · Atrás para cancelar</string>
@@ -441,7 +441,7 @@
     <string name="backup_info_dir">Guardado en: %1$s</string>
 
     <string name="sandwalk_setup_title">Configurar Sandwalk</string>
-    <string name="sandwalk_setup_message">Pulsa Abajo desde el dock para abrir un mapa de atajos de 2 pasos (hasta 16 rutas). Aún no hay atajos asignados.</string>
+    <string name="sandwalk_setup_message">Elige una app y pulsa dos flechas, por ejemplo ↑ y luego →. Desde Inicio, pulsa ↓ para abrir Sandwalk y repite las dos flechas para abrir la app.</string>
     <string name="sandwalk_setup_button">Configurar atajos</string>
     <string name="sandwalk_menu_button">Menú Sandwalk</string>
     <string name="sandwalk_enable">Activar Sandwalk</string>
@@ -492,4 +492,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Espacio no disponible</string>
     <string name="sandwalk_a11y_root">Mapa de atajos Sandwalk</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">Apps de inicio</string>
+    <string name="home_apps_count">Apps de inicio   ·   %1$d de %2$d</string>
+    <string name="home_apps_help">Pulsa OK para añadir o quitar apps en el orden que prefieras. Derecha para guardar, Atrás para cancelar.</string>
+    <string name="home_apps_full">Quita una app para hacer sitio.</string>
+    <string name="home_hint">↑  Apps y ajustes     ·     Mantén OK para ver opciones     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  Apps y ajustes     ·     ↓  Configurar atajos de Sandwalk</string>
+    <string name="home_welcome">Te damos la bienvenida a Second Moon</string>
+    <string name="home_offer">¿Quieres abrir Second Moon con el botón Inicio? Elige Second Moon en la siguiente pantalla o más tarde en Ajustes → Inicio predeterminado.</string>
+    <string name="home_later">Ahora no</string>
+    <string name="sandwalk_choose_app">Elegir una app</string>
+    <string name="sandwalk_first">1 / 2   ·   Pulsa la primera flecha del mando.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s. Pulsa la segunda flecha.</string>
+    <string name="sandwalk_instructions">Desde la barra de inicio pulsa ↓ para abrir Sandwalk y luego %1$s para abrir %2$s.</string>
+    <string name="sandwalk_save_enable">Guardar y activar</string>
+    <string name="sandwalk_try">¿Probar las dos flechas sin abrir la app?</string>
 </resources>

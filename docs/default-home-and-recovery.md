@@ -4,7 +4,9 @@ Second Moon can run as a standalone TV preview or as your device’s default Hom
 
 ## Selecting Second Moon as Default Home
 
-Open **Control Center → Default Home** (or **Second Moon settings → Default Home**).
+The first standalone dock launch offers Home setup once. **Not now** or **Back** keeps the current launcher. Launching via a Home intent, resuming, restoring an activity, or starting directly in another app or the library skips the offer. Settings PIN protection still applies.
+
+To make a change later, open **Control Center → Default Home** (or **Second Moon settings → Default Home**).
 
 - **Android 10+ (API 29+) with `RoleManager.ROLE_HOME` available:** Second Moon launches the system Home role chooser when you request it. Accepting sets Second Moon as your Home app. Declining or canceling keeps your existing launcher and leaves Second Moon in standalone preview mode without prompting again automatically.
 - **Android 8–9 (API 26–28) or devices without `ROLE_HOME`:** Second Moon opens the system **Home app** or **Default apps** settings screen when resolvable.
@@ -21,7 +23,7 @@ You can switch back at any time without a computer:
 3. **From Android TV Settings:** Go to **Settings → Apps → Default apps → Home app** (wording varies by manufacturer) and choose the built-in launcher.
 4. **By uninstalling:** Removing Second Moon automatically restores the original launcher.
 
-Even if app discovery fails or your catalog is empty, the **All apps** tile remains focusable and pressing **Up** reaches **Settings → Control Center → Android TV settings**.
+Even if app discovery fails or your catalog is empty, the **All apps** tile remains focusable and pressing **Up → Right** reaches **Settings → Control Center → Android TV settings**.
 
 ## Safe Recovery Mode
 

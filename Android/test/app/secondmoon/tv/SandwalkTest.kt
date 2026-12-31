@@ -33,6 +33,8 @@ private fun entry(id: String, label: String): CatalogEntry {
 }
 
 fun main() {
+    assertFalse(SandwalkState(enabled = true).ready, "Enabled but empty opens setup")
+    assertEquals(null, SandwalkSession().selectedRoute(), "No route selected when closed")
     // 1. All 16 ordered direction pairs.
     assertEquals(16, SandwalkRoute.ALL.size, "Sandwalk must have exactly 16 routes")
     assertEquals(16, SandwalkRoute.ALL.map { it.key }.toSet().size, "All 16 route keys must be unique")
@@ -41,6 +43,12 @@ fun main() {
         for (second in SandwalkDirection.values()) {
             val route = SandwalkRoute(first, second)
             assertEquals("${first.name}_${second.name}", route.key, "Canonical key format")
+            val selection = SandwalkSession(phase = SandwalkPhase.PATH, first = first, second = second)
+            assertEquals(route, selection.selectedRoute(), "Edit the exact pair, including repeated arrows")
+            assertEquals(null, selection.copy(second = null).selectedRoute(), "Partial pair edits a path")
+            val draft = SandwalkState().assign(route, "tv.app/.Main")
+            assertFalse(draft.ready, "Restored routes respect disabled state")
+            assertTrue(draft.setEnabled(true).ready, "Saved pair is immediately usable")
             assertEquals(route, SandwalkRoute.fromKey(route.key), "Round-trip fromKey for ${route.key}")
         }
     }

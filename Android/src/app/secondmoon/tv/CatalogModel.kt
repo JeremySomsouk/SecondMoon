@@ -169,3 +169,13 @@ object CatalogLogic {
         }
     }
 }
+
+/** Bound the decoded artwork itself, leaving centering to the tile at its actual size. */
+internal fun artworkSize(width: Int, height: Int, banner: Boolean): Pair<Int, Int> {
+    val maxWidth = if (banner) 320 else 110
+    val maxHeight = if (banner) 180 else 110
+    if (width <= 0 || height <= 0) return maxWidth to maxHeight
+    val scale = minOf(maxWidth.toDouble() / width, maxHeight.toDouble() / height)
+    return Math.round(width * scale).toInt().coerceAtLeast(1) to
+        Math.round(height * scale).toInt().coerceAtLeast(1)
+}

@@ -30,7 +30,7 @@
     <string name="dock_title">Dock</string>
     <string name="dock_all_apps">Toutes les applis</string>
     <string name="dock_settings">Paramètres</string>
-    <string name="dock_empty">Aucune appli épinglée. Ouvrez Toutes les applis pour ajouter des favoris.</string>
+    <string name="dock_empty">Appuyez sur Haut pour choisir les applis de l’accueil.</string>
     <string name="dock_hint_default">OK pour ouvrir · Maintenir OK pour les actions · Bas pour Sandwalk</string>
     <string name="dock_moving_title">Déplacement de %1$s</string>
     <string name="dock_move_hint">Gauche/Droite pour déplacer · OK pour valider · Retour pour annuler</string>
@@ -441,7 +441,7 @@
     <string name="backup_info_dir">Enregistré dans : %1$s</string>
 
     <string name="sandwalk_setup_title">Configurer Sandwalk</string>
-    <string name="sandwalk_setup_message">Appuyez sur Bas depuis le dock pour ouvrir une carte de raccourcis à 2 étapes (jusqu\'à 16 trajets). Aucun raccourci n\'est encore assigné.</string>
+    <string name="sandwalk_setup_message">Choisissez une appli et appuyez sur deux flèches, par exemple ↑ puis →. Depuis l’accueil, appuyez sur ↓ pour ouvrir Sandwalk, puis répétez les deux flèches pour lancer l’appli.</string>
     <string name="sandwalk_setup_button">Configurer les raccourcis</string>
     <string name="sandwalk_menu_button">Menu Sandwalk</string>
     <string name="sandwalk_enable">Activer Sandwalk</string>
@@ -492,4 +492,21 @@
     <string name="sandwalk_a11y_unavailable_slot">Emplacement indisponible</string>
     <string name="sandwalk_a11y_root">Carte de raccourcis Sandwalk</string>
     <string name="sandwalk_route_row">%1$s  —  %2$s</string>
+
+    <!-- Home setup and remote shortcuts -->
+    <string name="home_apps">Applis de l’accueil</string>
+    <string name="home_apps_count">Applis de l’accueil   ·   %1$d sur %2$d</string>
+    <string name="home_apps_help">OK ajoute ou retire une appli. Choisissez-les dans l’ordre souhaité. Droite pour enregistrer, Retour pour annuler.</string>
+    <string name="home_apps_full">Retirez une appli pour libérer une place.</string>
+    <string name="home_hint">↑  Applis et réglages     ·     OK maintenu pour les options     ·     ↓  Sandwalk</string>
+    <string name="home_hint_setup">↑  Applis et réglages     ·     ↓  Configurer les raccourcis Sandwalk</string>
+    <string name="home_welcome">Bienvenue sur Second Moon</string>
+    <string name="home_offer">Afficher Second Moon quand vous appuyez sur Accueil ? Sélectionnez Second Moon à l’écran suivant ou faites-le plus tard dans Paramètres → Accueil par défaut.</string>
+    <string name="home_later">Plus tard</string>
+    <string name="sandwalk_choose_app">Choisir une appli</string>
+    <string name="sandwalk_first">1 / 2   ·   Appuyez sur la première flèche de la télécommande.   ↑   ↓   ←   →</string>
+    <string name="sandwalk_second">2 / 2   ·   %1$s %2$s. Appuyez sur la deuxième flèche.</string>
+    <string name="sandwalk_instructions">Sur la rangée d’accueil, appuyez sur ↓ pour ouvrir Sandwalk, puis sur %1$s pour lancer %2$s.</string>
+    <string name="sandwalk_save_enable">Enregistrer et activer</string>
+    <string name="sandwalk_try">Tester les deux flèches sans ouvrir l’appli ?</string>
 </resources>

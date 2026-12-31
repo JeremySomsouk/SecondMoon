@@ -29,6 +29,7 @@ internal class LibraryOverlay(
     private val onMoveCancel: (LayoutState) -> Unit,
     private val onRefreshCatalog: () -> Unit,
     private val onRestoreHidden: () -> Unit,
+    private val onChooseHomeApps: () -> Unit,
     private val onOpenSettings: () -> Unit,
     private val onClose: () -> Unit
 ) {
@@ -382,6 +383,7 @@ internal class LibraryOverlay(
             renderGrid(requestFocusOnFirst = false)
             restoreChipFocus()
         }
+        addChip(context.getString(R.string.home_apps), false, onChooseHomeApps)
         addChip(context.getString(R.string.library_filter_recent), activeFolderId == null && activeFilter == LibraryFilter.RECENTLY_INSTALLED) {
             activeFolderId = null
             activeFilter = LibraryFilter.RECENTLY_INSTALLED

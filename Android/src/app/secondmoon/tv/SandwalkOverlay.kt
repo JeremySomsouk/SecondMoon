@@ -28,7 +28,7 @@ internal class SandwalkOverlay(
     private val layoutProvider: () -> LayoutState,
     private val privacyProvider: () -> PrivacyState,
     private val onLaunchComponent: (SandwalkRoute, String) -> Unit,
-    private val onOpenManagement: (SandwalkDirection?) -> Unit,
+    private val onOpenManagement: (SandwalkDirection?, SandwalkRoute?) -> Unit,
     private val onClose: () -> Unit
 ) {
     val rootView: FrameLayout = FrameLayout(context).apply {
@@ -109,6 +109,7 @@ internal class SandwalkOverlay(
     private val arms = LinkedHashMap<SandwalkDirection, ArmViews>()
 
     private var session = SandwalkSession()
+    private var practiceRoute: SandwalkRoute? = null
     private var motion = true
     private var glassStyle = GlassStyle()
     private var trailProgress = 1f
@@ -216,10 +217,15 @@ internal class SandwalkOverlay(
         }
     }
 
-    fun open(practice: Boolean = false, initialHeld: Set<SandwalkDirection> = emptySet()): Boolean {
+    fun open(
+        practice: Boolean = false,
+        initialHeld: Set<SandwalkDirection> = emptySet(),
+        suggested: SandwalkRoute? = null
+    ): Boolean {
         val (next, action) = SandwalkLogic.open(stateProvider(), practice = practice, initialHeld = initialHeld)
         if (action !is SandwalkAction.Opened) return false
         session = next
+        practiceRoute = suggested.takeIf { practice }
         rootView.visibility = View.VISIBLE
         render(animateTrail = false)
         rootView.requestFocus()
@@ -332,7 +338,7 @@ internal class SandwalkOverlay(
         ) {
             val (_, action) = SandwalkLogic.onConfirm(session)
             if (action is SandwalkAction.OpenManagement) {
-                onOpenManagement(session.first)
+                onOpenManagement(session.first, session.selectedRoute())
             }
             return true
         }
@@ -351,6 +357,9 @@ internal class SandwalkOverlay(
         val second = session.second
 
         val statusMsg = localizedStatusMessage(catalogMap)
+        val practiceHint = practiceRoute?.let {
+            "${context.getString(R.string.sandwalk_hub_practice)}   ·   ${it.compactLabel}   ${context.routeLabel(it)}"
+        }
         if (session.phase == SandwalkPhase.MAP) {
             hubTitleView.text = context.getString(
                 if (session.practiceMode) R.string.sandwalk_hub_practice else R.string.sandwalk_hub_title
@@ -358,7 +367,7 @@ internal class SandwalkOverlay(
             hubSubtitleView.text = context.getString(
                 if (state.assignedCount == 0) R.string.sandwalk_hub_no_shortcuts else R.string.sandwalk_hub_choose_path
             )
-            statusBanner.text = statusMsg
+            statusBanner.text = statusMsg ?: practiceHint
                 ?: context.getString(
                     if (session.practiceMode) R.string.sandwalk_practice_active else R.string.sandwalk_status_map
                 )
@@ -369,7 +378,7 @@ internal class SandwalkOverlay(
             hubSubtitleView.text = context.getString(
                 if (session.practiceMode) R.string.sandwalk_hub_practice else R.string.sandwalk_hub_choose_slot
             )
-            statusBanner.text = statusMsg
+            statusBanner.text = statusMsg ?: practiceHint
                 ?: context.getString(R.string.sandwalk_status_path, context.label(firstDir))
             hintBanner.text = context.getString(R.string.sandwalk_hint_path)
         }
@@ -500,14 +509,6 @@ internal class SandwalkOverlay(
     private fun lockedAppIds(): Set<String> {
         val privacy = privacyProvider()
         return if (privacy.hasPin) privacy.lockedApps else emptySet()
-    }
-
-    private fun keyCodeToDirection(keyCode: Int): SandwalkDirection? = when (keyCode) {
-        KeyEvent.KEYCODE_DPAD_UP -> SandwalkDirection.UP
-        KeyEvent.KEYCODE_DPAD_DOWN -> SandwalkDirection.DOWN
-        KeyEvent.KEYCODE_DPAD_LEFT -> SandwalkDirection.LEFT
-        KeyEvent.KEYCODE_DPAD_RIGHT -> SandwalkDirection.RIGHT
-        else -> null
     }
 
     private fun localizedSlotSummary(
@@ -680,4 +681,12 @@ internal class SandwalkOverlay(
             }
         }
     }
+}
+
+internal fun keyCodeToDirection(keyCode: Int): SandwalkDirection? = when (keyCode) {
+    KeyEvent.KEYCODE_DPAD_UP -> SandwalkDirection.UP
+    KeyEvent.KEYCODE_DPAD_DOWN -> SandwalkDirection.DOWN
+    KeyEvent.KEYCODE_DPAD_LEFT -> SandwalkDirection.LEFT
+    KeyEvent.KEYCODE_DPAD_RIGHT -> SandwalkDirection.RIGHT
+    else -> null
 }
