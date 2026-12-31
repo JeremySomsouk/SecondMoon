@@ -4,7 +4,7 @@ A native Android TV launcher with a glass dock over an animated desert. [Sandwal
 
 ## Release policy
 
-**v1.0.0 is the first public release.** Every 0.x milestone is for local development and private testing. Build installable APKs for validation, keep them out of Git and do not publish release tags, GitHub Releases, APKs, update manifests or the download site. This includes public Cloudflare preview URLs. The source branch can be shared with contributors.
+**Public preview releases are enabled starting at v0.9.0; v1.0.0 is the first stable public release.** Earlier 0.x milestones are for local development and private testing. Keep build outputs out of Git and never auto-deploy from a branch push. Use an explicit `./scripts/publish-release.sh --publish` action to deploy `v0.9.x` or `v1.0.0+` to Cloudflare Pages (`secondmoon`).
 
 Use `./scripts/publish-release.sh --prepare` for a local site preview with the release key. Contributors without the key can build a development APK and follow the README to preview the pages. The Cloudflare Pages project `secondmoon` is reserved. The public update feed stays empty until launch. Keep startup checks asynchronous and silent when the endpoint is unavailable.
 

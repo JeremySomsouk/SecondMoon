@@ -1,23 +1,23 @@
 Android TV-launcher met bewegend woestijnlandschap
-Een gratis opensourcelauncher voor Android TV en Google TV. Je apps op een doorschijnende balk met op de achtergrond stuivend zand en een zonsverduistering. Zonder reclame of account.
+Een gratis opensourcelauncher voor Android TV en Google TV. Favorieten, mappen en Sandwalk-snelkoppelingen op een doorschijnende balk met stuivend zand en een zonsverduistering. Zonder reclame of account.
 APK downloaden
 Installatie
 Voor ontwikkelaars
-Testversie
+Publieke preview
 Second Moon op Android TV met Instellingen geselecteerd op de balk
 Installeren op je tv
 Voer secondmoon.pages.dev/SecondMoon.apk in een downloadapp op je tv in of zet het ondertekende bestand over via USB. Open de APK met een bestandsbeheerder. Geef zo nodig toestemming voor installatie vanuit deze bron en bevestig.
-Open Second Moon via je apps. De thuisknop behoudt zijn functie. Wil je de app verwijderen? Kies in de instellingen van Android TV voor Apps, Second Moon en Verwijderen.
+Open Second Moon via je apps of stel het optioneel in als standaardstartscherm via het Bedieningspaneel of Instellingen waar ondersteund, met een ingebouwd herstelscherm. Verwijderen kan via Instellingen, Apps, Second Moon en Verwijderen.
 De afstandsbediening gebruiken
-Ga naar links of rechts. De geselecteerde app wordt groter en krijgt een amberkleurige rand. Druk op OK om de app te starten en op omhoog voor All apps of Settings. Terug sluit het overzicht. De interface is Engelstalig.
-Alleen apps met een tv-ingang verschijnen. Ontbreekt een app? Kies Settings → Refresh apps. Apps voor telefoons vereisen soms een aanraakscherm.
+Ga naar links of rechts. OK opent de app, omhoog opent het Bedieningspaneel en Instellingen, en omlaag vanaf de balk opent Sandwalk-snelkoppelingen in twee drukken. Terug sluit het paneel. De interface ondersteunt Engels, Frans, Spaans, Duits, Italiaans en Nederlands.
+Beheer favorieten, mappen, zoeken, sorteren en optionele sideload-apps met de D-pad. Beveilig apps, indeling of instellingen met een lokale pincode en maak of herstel lokale back-ups zonder inloggegevens.
 Hoe beweegt de woestijn?
-Android tekent zandkorrels, nevel en bewegend licht over een lokaal panorama. Er is geen videostream nodig. Kies Settings → Turn off motion om de beweging te stoppen. Je keuze blijft bewaard.
+Android tekent zandkorrels, nevel en bewegend licht over een lokaal panorama, met optionele eigen achtergronden en dag-/nacht-thema’s. Schakel de OLED-ruststand in of zet beweging uit voor een stil beeld.
 Updates en privacy
-Bij elke start controleert Second Moon de versie via HTTPS en downloadt een nieuwe APK op de achtergrond. Kies Update available en daarna Install. Bevestig in Android. Sta zo nodig toe dat Second Moon apps installeert en keer terug.
-De lijst met apps blijft op je tv. Er is geen ingebouwde analyse. Cloudflare verzorgt de downloads en het manifest. Je kunt apps offline starten. Het bestand wordt gecontroleerd op grootte, SHA-256, pakketnaam, versie en ondertekening.
+Bij elke start controleert Second Moon de versie via HTTPS en downloadt een nieuwe APK op de achtergrond. Kies Update beschikbaar en daarna Installeren. Bevestig in Android. Sta zo nodig toe dat Second Moon apps installeert en keer terug.
+De lijst met apps, back-ups en pincode-hashes blijven op je tv. Er is geen ingebouwde analyse. Cloudflare verzorgt de downloads en het manifest. Je kunt apps offline starten. Het bestand wordt gecontroleerd op grootte, SHA-256, pakketnaam, versie en ondertekening.
 Bouwen en bijdragen
-Gebruik JDK 21, Kotlin en Android SDK 36. De opdracht hieronder maakt een ontwikkelversie met een aparte sleutel. Gebruik een testapparaat. De Kotlin-code houdt appdetectie, bediening, landschap en updates gescheiden.
-De testversie opent vanuit het bestaande startscherm. Favorieten, handmatig sorteren en een optioneel vervangend startscherm staan op de planning. Vermeld bij problemen het tv-model, de Android-versie en de gebruikte knoppen.
+Gebruik JDK 21, Kotlin en Android SDK 36. De opdracht hieronder maakt een ontwikkelversie met een aparte sleutel. Gebruik een testapparaat. De Kotlin-code houdt appdetectie, bediening, Sandwalk, back-ups, herstel en updates gescheiden.
+Deze publieke preview bevat alle v0.9-functies in afwachting van de laatste tests op echte televisies voor v1.0.0. Vermeld bij problemen het tv-model, de Android-versie en de gebruikte knoppen.
 Broncode
 Projectplan

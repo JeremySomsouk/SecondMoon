@@ -62,7 +62,7 @@ var sections = []sectionSpec{
 
 var (
 	versionNameRe    = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	releaseVersionRe = regexp.MustCompile(`^[1-9][0-9]*\.[0-9]+\.[0-9]+$`)
+	releaseVersionRe = regexp.MustCompile(`^(0\.9\.[0-9]+|[1-9][0-9]*\.[0-9]+\.[0-9]+)$`)
 )
 
 type releaseMeta struct {
@@ -140,7 +140,7 @@ func checkReleaseVersion(data []byte) error {
 		return err
 	}
 	if !releaseVersionRe.MatchString(versionName) {
-		return errors.New("Private milestone. First public release is v1.0.0. Use --prepare locally.")
+		return errors.New("Private milestone. Public releases start at v0.9.0. Use --prepare locally.")
 	}
 	return nil
 }
@@ -384,9 +384,10 @@ func build(dest, apkPath, manifestFile, srcDir string) error {
 	}
 	llms := fmt.Sprintf(`# Second Moon
 
-> Free native Kotlin app launcher for Android TV 8+ and Google TV. Version %s is a preview.
-> Opens alongside the existing launcher. Default Home replacement and pinning are planned.
-> Includes a glass dock, animated desert wallpaper, remote navigation and verified startup updates.
+> Free native Kotlin app launcher for Android TV 8+ and Google TV. Version %s is a public preview.
+> Includes a glass dock, animated desert wallpaper, pinning, folders, search, app PIN locks, Control Center,
+> optional Default Home with safe recovery, Sandwalk 2-step D-pad shortcuts, local backup and restore,
+> OLED idle mode, a 6-language TV interface (EN, FR, ES, DE, IT, NL) and verified startup updates.
 
 ## Guides
 %s
