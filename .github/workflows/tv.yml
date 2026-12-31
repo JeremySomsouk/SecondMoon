@@ -1,0 +1,46 @@
+name: Android TV
+on:
+  pull_request:
+  push:
+    branches: [muadib]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android and Kotlin tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-34;android-tv;x86"
+          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o "$RUNNER_TEMP/kotlin.zip"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP"
+          echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+      - name: Build development APK and check localized site
+        run: |
+          shellcheck scripts/*.sh
+          ./scripts/build-android.sh
+          python3 scripts/site.py .build/site dist/SecondMoon-dev.apk
+          python3 scripts/check-site.py .build/site
+      - name: Boot disposable TV and exercise offline launch
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | avdmanager create avd -n testTV -k "system-images;android-34;android-tv;x86"
+          "$ANDROID_HOME/emulator/emulator" -avd testTV -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/boot.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          # Remove network access from the test APK even on wired TV images.
+          sed -i '/android.permission.INTERNET/d' Android/AndroidManifest.xml
+          ./scripts/build-android.sh
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done' || { tail -100 "$RUNNER_TEMP/boot.log"; exit 1; }
+          adb shell input keyevent KEYCODE_WAKEUP
+          python3 scripts/test-tv.py
