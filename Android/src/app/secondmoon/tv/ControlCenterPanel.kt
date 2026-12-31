@@ -25,9 +25,11 @@ class ControlCenterPanel(
     private val capabilities: DeviceCapabilities,
     private val updateLabelProvider: () -> String?,
     private val startupPreferenceProvider: () -> StartupPreference,
+    private val homeStatusProvider: () -> String,
     private val catalogProvider: () -> List<TvApp>,
     private val layoutProvider: () -> LayoutState,
     private val onStartupPreferenceChanged: (StartupPreference) -> Unit,
+    private val onSelectDefaultHome: () -> Unit,
     private val onOpenUpdates: () -> Unit,
     private val onOpenLauncherSettings: () -> Unit,
     private val onRequirePin: (ProtectedAction, String, () -> Unit) -> Unit,
@@ -219,7 +221,8 @@ class ControlCenterPanel(
         )
         val nextRows = capabilities.buildRows(
             updateLabel = updateLabelProvider(),
-            startupSummary = startupSummary
+            startupSummary = startupSummary,
+            homeStatusLabel = homeStatusProvider()
         )
         cachedRows = nextRows
         if (childMode == ChildMode.NONE) {
@@ -463,6 +466,7 @@ class ControlCenterPanel(
                 childMode = ChildMode.STARTUP
                 renderStartupChild()
             }
+            ControlActionId.DEFAULT_HOME -> onSelectDefaultHome()
             ControlActionId.UPDATES -> onOpenUpdates()
             ControlActionId.LAUNCHER_SETTINGS -> onOpenLauncherSettings()
             ControlActionId.NETWORK,

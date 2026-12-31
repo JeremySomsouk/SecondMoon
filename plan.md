@@ -172,10 +172,12 @@ Follow the [v0.5 implementation plan](docs/control-center.md) for the remote flo
 
 ### v0.6 · Default Home and recovery
 
-- [ ] Add a separate [Home intent filter](https://developer.android.com/reference/android/content/Intent#CATEGORY_HOME) with `MAIN`, `HOME` and `DEFAULT`. Retain the TV app entry for preview. Handle repeated Home intents without stacking activities or resetting the selection.
-- [ ] On API 29 and newer, offer the system [Home role](https://developer.android.com/reference/android/app/role/RoleManager#ROLE_HOME) request only when available and user-initiated. On older versions or when the role is unavailable, try a resolvable Home settings screen. If neither works, retain standalone use and explain the limitation.
-- [ ] Document how to select and restore the original launcher on tested devices. Keep system settings accessible even if app discovery fails. Never disable the vendor launcher or intercept Home with an accessibility service.
-- [ ] After repeated failed starts, offer a minimal recovery screen independent of the wallpaper, catalog and animations. Provide system settings, original Home selection, appearance reset and rollback to the last working configuration. Preserve app organization and access rules.
+Follow the [v0.6 Default Home and recovery guide](docs/default-home-and-recovery.md) for Home selection, restoring the original launcher, and safe recovery mode.
+
+- [x] Add a separate [Home intent filter](https://developer.android.com/reference/android/content/Intent#CATEGORY_HOME) with `MAIN`, `HOME` and `DEFAULT`. Retain the TV app entry for preview. Handle repeated Home intents without stacking activities or resetting the selection.
+- [x] On API 29 and newer, offer the system [Home role](https://developer.android.com/reference/android/app/role/RoleManager#ROLE_HOME) request only when available and user-initiated. On older versions or when the role is unavailable, try a resolvable Home settings screen. If neither works, retain standalone use and explain the limitation.
+- [x] Document how to select and restore the original launcher on tested devices. Keep system settings accessible even if app discovery fails. Never disable the vendor launcher or intercept Home with an accessibility service.
+- [x] After repeated failed starts, offer a minimal recovery screen independent of the wallpaper, catalog and animations. Provide system settings, original Home selection, appearance reset and rollback to the last working configuration. Preserve app organization and access rules.
 
 **Pass when** a supported device can set Second Moon as Home, reboot, wake, recover after process death and switch back without a computer. On restricted firmware, canceling or declining the switch must leave a working preview.
 

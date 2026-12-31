@@ -98,7 +98,8 @@ class DeviceCapabilities(private val context: Context) {
 
     fun buildRows(
         updateLabel: String?,
-        startupSummary: String
+        startupSummary: String,
+        homeStatusLabel: String = "Preview"
     ): List<ControlRow> {
         val networkStatus = readNetworkStatus()
         val inputs = listTvInputs()
@@ -161,6 +162,12 @@ class DeviceCapabilities(private val context: Context) {
                 id = ControlActionId.STARTUP_DESTINATION,
                 title = "Startup destination",
                 value = startupSummary,
+                available = true
+            ),
+            ControlRow(
+                id = ControlActionId.DEFAULT_HOME,
+                title = "Default Home",
+                value = homeStatusLabel,
                 available = true
             ),
             ControlRow(

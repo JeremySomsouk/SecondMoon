@@ -13,6 +13,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
@@ -28,20 +30,36 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_PICK_ARTWORK = 2001
         private const val REQUEST_PICK_WALLPAPER = 2002
+        private const val REQUEST_HOME_ROLE = 2003
         private const val STATE_SELECTED = "selected"
         private const val STATE_LIBRARY_OPEN = "library_open"
         private const val STATE_FOLDER_ID = "folder_id"
         private const val STATE_PENDING_ARTWORK_APP = "pending_artwork_app"
+
+        @Volatile
+        private var crashHandlerInstalled = false
     }
 
     private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val catalog by lazy { AppCatalog(applicationContext) }
     private val layoutStore by lazy { LayoutStore(applicationContext) }
     private val privacyStore by lazy { PrivacyStore(applicationContext) }
     private val appearanceStore by lazy { AppearanceStore(applicationContext) }
     private val startupStore by lazy { StartupStore(applicationContext) }
+    private val recoveryStore by lazy { RecoveryStore(applicationContext) }
+    private val homeRoleHelper by lazy { HomeRoleHelper(applicationContext) }
     private val deviceCapabilities by lazy { DeviceCapabilities(applicationContext) }
     private val startupCoordinator = StartupCoordinator()
+    private var receiverRegistered = false
+    private var exitedToRecovery = false
+    private var healthyMarked = false
+    private val markHealthyRunnable = Runnable {
+        if (!isDestroyed && !exitedToRecovery && !healthyMarked) {
+            healthyMarked = true
+            worker.execute { recoveryStore.markHealthyAndSnapshot(System.currentTimeMillis()) }
+        }
+    }
     private val prefs by lazy { getSharedPreferences("scene", MODE_PRIVATE) }
     private val scene by lazy { DesertScene(this) }
     private val launcher by lazy {
@@ -161,6 +179,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        installCrashHandlerOnce()
+        val recoveryState = recoveryStore.recordProcessStart(System.currentTimeMillis())
+        if (recoveryState.recoveryActive) {
+            exitedToRecovery = true
+            startActivity(Intent(this, RecoveryActivity::class.java))
+            finish()
+            return
+        }
         layout = layoutStore.load()
         privacy = privacyStore.load()
         startupPreference = startupStore.load()
@@ -244,6 +270,7 @@ class MainActivity : Activity() {
             capabilities = deviceCapabilities,
             updateLabelProvider = { updater.actionLabel },
             startupPreferenceProvider = { startupPreference },
+            homeStatusProvider = { HomeSelectionLogic.statusLabel(homeRoleHelper.probe()) },
             catalogProvider = { apps },
             layoutProvider = { layout },
             onStartupPreferenceChanged = { next ->
@@ -251,6 +278,7 @@ class MainActivity : Activity() {
                 val snapshot = next
                 worker.execute { startupStore.save(snapshot) }
             },
+            onSelectDefaultHome = { requestDefaultHomeSelection() },
             onOpenUpdates = { updater.checkForUpdates(manual = true) },
             onOpenLauncherSettings = { showSettings() },
             onRequirePin = { action, title, onAuthorized -> requirePin(action, title, onAuthorized) },
@@ -333,16 +361,19 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         })
+        receiverRegistered = true
     }
 
     override fun onStart() {
         super.onStart()
+        if (exitedToRecovery) return
         updater.start()
         refresh(invalidateAll = false, targetPackage = null)
     }
 
     override fun onResume() {
         super.onResume()
+        if (exitedToRecovery) return
         active = true
         val rotated = appearance.advanceRotationIfDue(System.currentTimeMillis(), isResumeEvent = true)
         if (rotated !== appearance) {
@@ -354,16 +385,31 @@ class MainActivity : Activity() {
         controlCenter.onResume()
     }
 
+    override fun onStop() {
+        if (!exitedToRecovery && hasRenderedOnce && !isChangingConfigurations && !healthyMarked) {
+            healthyMarked = true
+            mainHandler.removeCallbacks(markHealthyRunnable)
+            worker.execute { recoveryStore.markHealthyAndSnapshot(System.currentTimeMillis()) }
+        }
+        super.onStop()
+    }
+
     override fun onPause() {
         active = false
-        launcher.cancelPending()
-        PinDialog.dismissActive()
-        controlCenter.onPause()
-        scene.animateWind(false)
+        if (!exitedToRecovery) {
+            launcher.cancelPending()
+            PinDialog.dismissActive()
+            controlCenter.onPause()
+            scene.animateWind(false)
+        }
         super.onPause()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        if (exitedToRecovery || !receiverRegistered) {
+            super.onSaveInstanceState(outState)
+            return
+        }
         outState.putString(STATE_SELECTED, dock.getSelectedId())
         outState.putBoolean(STATE_LIBRARY_OPEN, library.isOpen())
         outState.putString(STATE_FOLDER_ID, library.getActiveFolderId())
@@ -374,6 +420,17 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_HOME_ROLE) {
+            val isNowDefault = resultCode == RESULT_OK && homeRoleHelper.isDefaultHome()
+            val message = if (isNowDefault) {
+                "Second Moon is now your default Home."
+            } else {
+                "Kept your current Home app. Second Moon remains in preview mode."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
+            return
+        }
         if (requestCode == REQUEST_PICK_WALLPAPER) {
             val uri: Uri = data?.data ?: return
             if (resultCode != RESULT_OK) return
@@ -421,15 +478,23 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (controlCenter.handleBack()) return
-        if (library.handleBack()) return
-        if (dock.cancelMove()) return
+        if (!exitedToRecovery && receiverRegistered) {
+            if (controlCenter.handleBack()) return
+            if (library.handleBack()) return
+            if (dock.cancelMove()) return
+        }
+        if (homeRoleHelper.isDefaultHome() || homeRoleHelper.isHomeIntent(intent)) return
+        recoveryStore.markNormalExit()
         super.onBackPressed()
     }
 
     override fun onDestroy() {
-        controlCenter.onPause()
-        unregisterReceiver(changes)
+        mainHandler.removeCallbacks(markHealthyRunnable)
+        if (receiverRegistered) {
+            controlCenter.onPause()
+            unregisterReceiver(changes)
+            receiverRegistered = false
+        }
         generation++
         worker.shutdownNow()
         super.onDestroy()
@@ -437,7 +502,11 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent != null) setIntent(intent)
         startupCoordinator.suppress()
+        if (receiverRegistered && !exitedToRecovery && !controlCenter.isOpen() && !library.isOpen() && !dock.hasFocus()) {
+            dock.focusSelected()
+        }
     }
 
     private fun refresh(invalidateAll: Boolean, targetPackage: String?) {
@@ -472,7 +541,12 @@ class MainActivity : Activity() {
                     worker.execute { layoutStore.save(snapshot) }
                 }
                 val shouldFocusDock = !hasRenderedOnce && !restoreLibraryOnLoad || dock.hasFocus()
+                val firstRender = !hasRenderedOnce
                 hasRenderedOnce = true
+                if (firstRender && !healthyMarked) {
+                    mainHandler.removeCallbacks(markHealthyRunnable)
+                    mainHandler.postDelayed(markHealthyRunnable, RecoveryLogic.HEALTHY_UPTIME_MS)
+                }
                 dock.updateCatalogAndRender(apps, layout, requestFocus = shouldFocusDock && !library.isOpen())
                 if (restoreLibraryOnLoad) {
                     val folder = restoreFolderId
@@ -657,12 +731,71 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun installCrashHandlerOnce() {
+        if (crashHandlerInstalled) return
+        synchronized(MainActivity::class.java) {
+            if (crashHandlerInstalled) return
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                runCatching {
+                    recoveryStore.recordUncaughtCrash(
+                        System.currentTimeMillis(),
+                        throwable.javaClass.simpleName
+                    )
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+            crashHandlerInstalled = true
+        }
+    }
+
+    private fun requestDefaultHomeSelection() {
+        val env = homeRoleHelper.probe()
+        when (val action = HomeSelectionLogic.planSelectHome(env)) {
+            SelectHomeAction.RequestHomeRole -> {
+                val roleIntent = homeRoleHelper.createRoleRequestIntent()
+                if (roleIntent != null) {
+                    @Suppress("DEPRECATION")
+                    val started = runCatching { startActivityForResult(roleIntent, REQUEST_HOME_ROLE) }.isSuccess
+                    if (started) return
+                }
+                if (!homeRoleHelper.launchHomeSettings(this)) {
+                    showHomeLimitationDialog(HomeSelectionLogic.RESTRICTED_PREVIEW_MESSAGE)
+                }
+            }
+            is SelectHomeAction.OpenHomeSettings -> {
+                if (action.alreadyDefault) {
+                    Toast.makeText(
+                        this,
+                        "Choose another Home app to restore your original launcher.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                if (!homeRoleHelper.launchHomeSettings(this)) {
+                    showHomeLimitationDialog(HomeSelectionLogic.RESTRICTED_PREVIEW_MESSAGE)
+                }
+            }
+            is SelectHomeAction.KeepPreviewWithLimitation -> {
+                showHomeLimitationDialog(action.message)
+            }
+        }
+    }
+
+    private fun showHomeLimitationDialog(message: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Default Home")
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun showSettings() {
         val actions = arrayOf(
             updater.actionLabel,
             "Appearance & themes",
             "Manage apps",
             "Privacy & locks",
+            "Default Home",
             if (appearance.motionEnabled) "Turn off motion" else "Turn on motion",
             "Refresh apps",
             "Android TV settings"
@@ -715,9 +848,12 @@ class MainActivity : Activity() {
                             PinDialog.showPrivacySettings(this, { privacy }, { apps }, { layout }, { applyPrivacyUpdate(it) })
                         }
                     }
-                    4 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
-                    5 -> refresh(invalidateAll = true, targetPackage = null)
-                    6 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
+                    4 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Default Home") {
+                        requestDefaultHomeSelection()
+                    }
+                    5 -> applyAppearance(appearance.copy(motionEnabled = !appearance.motionEnabled), persist = true)
+                    6 -> refresh(invalidateAll = true, targetPackage = null)
+                    7 -> requirePin(ProtectedAction.MANAGE_SETTINGS, "Android TV settings") {
                         runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                             .onFailure { Toast.makeText(this, "Settings unavailable.", Toast.LENGTH_SHORT).show() }
                     }
