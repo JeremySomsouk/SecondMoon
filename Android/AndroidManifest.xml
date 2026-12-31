@@ -15,16 +15,27 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
     <application android:label="Second Moon" android:theme="@style/SecondMoon"
         android:icon="@drawable/icon" android:banner="@drawable/banner"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <receiver android:name=".InstallResult" android:exported="false" />
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+        <activity android:name=".RecoveryActivity" android:exported="false"
+            android:launchMode="singleTop" android:excludeFromRecents="true" />
     </application>
 </manifest>
