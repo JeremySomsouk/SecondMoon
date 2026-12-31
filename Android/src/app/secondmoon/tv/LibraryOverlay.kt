@@ -95,6 +95,7 @@ class LibraryOverlay(
     private var searchQuery = ""
     private var selectedId: String? = null
     private var motion = true
+    private var glassStyle = GlassStyle()
     private var lockedAppIds = emptySet<String>()
     private var layoutLocked = false
     private var movingAppId: String? = null
@@ -173,6 +174,15 @@ class LibraryOverlay(
 
     fun setMotion(enabled: Boolean) {
         motion = enabled
+    }
+
+    fun setGlassStyle(style: GlassStyle) {
+        glassStyle = style
+        searchInput.background = context.glass(12, focused = false, style = style)
+        if (isOpen()) {
+            renderFilters()
+            renderGrid(requestFocusOnFirst = false)
+        }
     }
 
     fun setPrivacy(lockedIds: Set<String>, isLayoutLocked: Boolean) {
@@ -443,7 +453,7 @@ class LibraryOverlay(
 
         val surface = if (activeFolderId != null) AppSurface.FOLDER else AppSurface.ALL_APPS
         for ((index, app) in filtered.withIndex()) {
-            val tile = AppTile(context, app).apply {
+            val tile = AppTile(context, app, glassStyle).apply {
                 setOnFocusChangeListener { _, focused ->
                     highlight(focused, motion)
                     if (focused) {
@@ -579,7 +589,7 @@ class LibraryOverlay(
         }
 
         fun addButton(label: String, action: () -> Unit): View {
-            val button = context.control(label, action).apply {
+            val button = context.control(label, glassStyle, action).apply {
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP) {
                         if (searchInput.visibility == View.VISIBLE) searchInput.requestFocus() else focusFilterBar()
@@ -668,11 +678,11 @@ class LibraryOverlay(
         cornerRadius = context.dp(17).toFloat()
         when {
             focused -> {
-                colors = intArrayOf(0xfffde3bb.toInt(), 0xffeab476.toInt())
+                colors = intArrayOf(glassStyle.accent.focusedTop, glassStyle.accent.focusedBottom)
                 setStroke(context.dp(2), Color.WHITE)
             }
             selected -> {
-                setColor(0xffe0b580.toInt())
+                setColor(glassStyle.accent.focusedBottom)
                 setStroke(1, 0xffffffff.toInt())
             }
             else -> {
