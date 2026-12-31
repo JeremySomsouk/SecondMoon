@@ -11,18 +11,23 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 
-data class GlassStyle(
+internal data class GlassStyle(
     val glassOpacityPercent: Int = AppearanceState.DEFAULT_GLASS_OPACITY_PERCENT,
     val accent: AccentColor = AccentColor.AMBER,
     val focusIntensity: FocusIntensity = FocusIntensity.STANDARD,
-    val showLabels: Boolean = true
+    val showLabels: Boolean = true,
 )
 
-internal fun Context.dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
+internal fun Context.dp(n: Int): Int = (n * resources.displayMetrics.density + 0.5f).toInt()
 
 private fun scaleAlpha(color: Int, opacityPercent: Int): Int {
     val baseAlpha = (color ushr 24) and 0xff
-    val scaled = (baseAlpha * (opacityPercent.coerceIn(20, 95) / 65f)).toInt().coerceIn(20, 245)
+    val scaled = (baseAlpha * (
+        opacityPercent.coerceIn(
+            AppearanceState.MIN_GLASS_OPACITY_PERCENT,
+            AppearanceState.MAX_GLASS_OPACITY_PERCENT,
+        ) / AppearanceState.DEFAULT_GLASS_OPACITY_PERCENT.toFloat()
+        )).toInt().coerceIn(20, 245)
     return (color and 0x00ffffff) or (scaled shl 24)
 }
 
@@ -35,14 +40,14 @@ internal fun Context.glass(radius: Int, focused: Boolean = false, style: GlassSt
             intArrayOf(
                 scaleAlpha(0x66cc9977, style.glassOpacityPercent),
                 scaleAlpha(0x98372219.toInt(), style.glassOpacityPercent),
-                scaleAlpha(0xa6231713.toInt(), style.glassOpacityPercent)
+                scaleAlpha(0xa6231713.toInt(), style.glassOpacityPercent),
             )
-        }
+        },
     ).apply {
         cornerRadius = dp(radius).toFloat()
         setStroke(
             if (focused) dp(style.focusIntensity.strokeDp.coerceAtMost(3)) else 1,
-            if (focused) Color.WHITE else 0x67ffe0c4
+            if (focused) Color.WHITE else 0x67ffe0c4,
         )
     }
 
@@ -55,32 +60,65 @@ internal fun Context.caption(label: String, size: Float) = TextView(this).apply 
     setShadowLayer(5f, 0f, 2f, 0x99000000.toInt())
 }
 
-internal fun Context.control(label: String, style: GlassStyle = GlassStyle(), action: () -> Unit) =
-    caption(label, 14f).apply {
+internal class GlassButton(
+    context: Context,
+    label: String,
+    initialStyle: GlassStyle = GlassStyle(),
+    action: () -> Unit,
+) : TextView(context) {
+    private var style = initialStyle
+    private var unfocusedBg = context.glass(23, focused = false, style = initialStyle)
+    private var focusedBg = context.glass(23, focused = true, style = initialStyle)
+
+    init {
+        text = label
+        textSize = 14f
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+        setShadowLayer(5f, 0f, 2f, 0x99000000.toInt())
         isFocusable = true
         gravity = Gravity.CENTER
-        minHeight = dp(40)
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-        background = glass(23, focused = false, style = style)
+        minHeight = context.dp(40)
+        setPadding(context.dp(16), context.dp(8), context.dp(16), context.dp(8))
+        applyVisualState(isFocused)
         setOnClickListener { action() }
-        setOnFocusChangeListener { _, active ->
-            background = glass(23, focused = active, style = style)
-            setTextColor(if (active) style.accent.focusedText else 0xffffefdc.toInt())
-        }
+        setOnFocusChangeListener { _, active -> applyVisualState(active) }
     }
+
+    fun applyStyle(nextStyle: GlassStyle) {
+        style = nextStyle
+        unfocusedBg = context.glass(23, focused = false, style = nextStyle)
+        focusedBg = context.glass(23, focused = true, style = nextStyle)
+        applyVisualState(isFocused)
+    }
+
+    private fun applyVisualState(focused: Boolean) {
+        background = if (focused) focusedBg else unfocusedBg
+        setTextColor(if (focused) style.accent.focusedText else 0xffffefdc.toInt())
+    }
+}
+
+internal fun Context.control(label: String, style: GlassStyle = GlassStyle(), action: () -> Unit): GlassButton =
+    GlassButton(this, label, style, action)
 
 internal class AppTile(
     context: Context,
     app: TvApp,
     private var style: GlassStyle = GlassStyle(),
-    accessibilityLabel: String = app.name
+    accessibilityLabel: String = app.name,
 ) : FrameLayout(context) {
+    private var selectedVisual = false
+    private val underlineDrawable = GradientDrawable().apply {
+        cornerRadius = context.dp(2).toFloat()
+        setColor(style.accent.underline)
+    }
+    private val focusRingDrawable = GradientDrawable().apply {
+        cornerRadius = context.dp(11).toFloat()
+        setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
+    }
     private val underlineView = View(context).apply {
         visibility = View.INVISIBLE
-        background = GradientDrawable().apply {
-            cornerRadius = context.dp(2).toFloat()
-            setColor(style.accent.underline)
-        }
+        background = underlineDrawable
     }
 
     init {
@@ -104,34 +142,39 @@ internal class AppTile(
             }
         }
         content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        addView(content, LayoutParams(-1, -1))
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         underlineView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(
             underlineView,
-            LayoutParams(context.dp(42), context.dp(style.focusIntensity.underlineHeightDp), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            LayoutParams(
+                context.dp(42),
+                context.dp(style.focusIntensity.underlineHeightDp),
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply {
                 bottomMargin = context.dp(3)
-            }
+            },
         )
     }
 
     fun applyStyle(nextStyle: GlassStyle) {
         style = nextStyle
         background = context.glass(11, focused = false, style = style)
-        underlineView.background = GradientDrawable().apply {
-            cornerRadius = context.dp(2).toFloat()
-            setColor(style.accent.underline)
-        }
+        underlineDrawable.setColor(style.accent.underline)
+        focusRingDrawable.setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
         (underlineView.layoutParams as? LayoutParams)?.let { params ->
             params.height = context.dp(style.focusIntensity.underlineHeightDp)
             underlineView.layoutParams = params
         }
+        if (selectedVisual) {
+            foreground = focusRingDrawable
+            scaleX = style.focusIntensity.scale
+            scaleY = style.focusIntensity.scale
+        }
     }
 
     fun highlight(selected: Boolean, motion: Boolean) {
-        foreground = if (selected) GradientDrawable().apply {
-            cornerRadius = context.dp(11).toFloat()
-            setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
-        } else null
+        selectedVisual = selected
+        foreground = if (selected) focusRingDrawable else null
         underlineView.visibility = if (selected) View.VISIBLE else View.INVISIBLE
         val scale = if (selected) style.focusIntensity.scale else 1f
         animate().cancel()

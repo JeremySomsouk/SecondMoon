@@ -33,20 +33,22 @@ data class SandwalkRoute(
         get() = "${first.arrow}${second.arrow}"
 
     companion object {
-        val ALL: List<SandwalkRoute> = buildList {
-            for (first in SandwalkDirection.values()) {
-                for (second in SandwalkDirection.values()) {
+        val ALL: List<SandwalkRoute> = buildList(SandwalkDirection.entries.size * SandwalkDirection.entries.size) {
+            for (first in SandwalkDirection.entries) {
+                for (second in SandwalkDirection.entries) {
                     add(SandwalkRoute(first, second))
                 }
             }
         }
 
         private val BY_KEY: Map<String, SandwalkRoute> = ALL.associateBy { it.key }
+        private val BY_FIRST: List<List<SandwalkRoute>> = SandwalkDirection.entries.map { first ->
+            SandwalkDirection.entries.map { second -> SandwalkRoute(first, second) }
+        }
 
         fun fromKey(raw: String): SandwalkRoute? = BY_KEY[raw]
 
-        fun forFirst(first: SandwalkDirection): List<SandwalkRoute> =
-            SandwalkDirection.values().map { SandwalkRoute(first, it) }
+        fun forFirst(first: SandwalkDirection): List<SandwalkRoute> = BY_FIRST[first.ordinal]
     }
 }
 
@@ -96,15 +98,15 @@ enum class SandwalkPhase {
 }
 
 /** Display/launch resolution for a single Sandwalk slot. Never exposes hidden app names. */
-sealed class SandwalkSlotStatus {
-    object Empty : SandwalkSlotStatus()
+sealed interface SandwalkSlotStatus {
+    data object Empty : SandwalkSlotStatus
     data class Available(
         val componentId: String,
         val label: String,
         val locked: Boolean
-    ) : SandwalkSlotStatus()
-    data class Unavailable(val componentId: String) : SandwalkSlotStatus()
-    object Hidden : SandwalkSlotStatus()
+    ) : SandwalkSlotStatus
+    data class Unavailable(val componentId: String) : SandwalkSlotStatus
+    data object Hidden : SandwalkSlotStatus
 
     fun displayText(): String = when (this) {
         Empty -> "Empty"
@@ -134,16 +136,16 @@ data class SandwalkSession(
         get() = phase != SandwalkPhase.CLOSED
 }
 
-sealed class SandwalkAction {
-    object None : SandwalkAction()
-    object Opened : SandwalkAction()
-    object Closed : SandwalkAction()
-    object ReturnedToMap : SandwalkAction()
-    data class PathSelected(val first: SandwalkDirection) : SandwalkAction()
-    data class Launch(val route: SandwalkRoute, val componentId: String) : SandwalkAction()
-    data class PracticeHit(val route: SandwalkRoute, val status: SandwalkSlotStatus) : SandwalkAction()
-    data class SlotUnavailable(val route: SandwalkRoute, val status: SandwalkSlotStatus) : SandwalkAction()
-    object OpenManagement : SandwalkAction()
+sealed interface SandwalkAction {
+    data object None : SandwalkAction
+    data object Opened : SandwalkAction
+    data object Closed : SandwalkAction
+    data object ReturnedToMap : SandwalkAction
+    data class PathSelected(val first: SandwalkDirection) : SandwalkAction
+    data class Launch(val route: SandwalkRoute, val componentId: String) : SandwalkAction
+    data class PracticeHit(val route: SandwalkRoute, val status: SandwalkSlotStatus) : SandwalkAction
+    data class SlotUnavailable(val route: SandwalkRoute, val status: SandwalkSlotStatus) : SandwalkAction
+    data object OpenManagement : SandwalkAction
 }
 
 /** Pure state machine and resolution rules for Sandwalk shortcuts. */
@@ -366,7 +368,7 @@ object SandwalkLogic {
         lockedAppIds: Set<String>,
         hasPin: Boolean
     ): String {
-        val parts = SandwalkDirection.values().map { second ->
+        val parts = SandwalkDirection.entries.map { second ->
             val route = SandwalkRoute(first, second)
             val status = resolveSlot(state.routes[route], catalogById, layout, lockedAppIds, hasPin)
             "${second.label}: ${status.accessibilityText()}"
@@ -383,7 +385,7 @@ object SandwalkLogic {
         practiceMode: Boolean
     ): String {
         val header = if (practiceMode) "Sandwalk practice mode." else "Sandwalk map."
-        val arms = SandwalkDirection.values().map { dir ->
+        val arms = SandwalkDirection.entries.map { dir ->
             val count = SandwalkRoute.forFirst(dir).count { route ->
                 val status = resolveSlot(state.routes[route], catalogById, layout, lockedAppIds, hasPin)
                 status is SandwalkSlotStatus.Available

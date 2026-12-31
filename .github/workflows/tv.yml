@@ -12,6 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/muadib' }}
 
+env:
+  KOTLIN_VERSION: '2.2.20'
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -51,16 +54,16 @@ jobs:
         id: cache-kotlin
         uses: actions/cache@v4
         with:
-          path: ~/.cache/kotlin/2.1.20
-          key: kotlin-compiler-${{ runner.os }}-2.1.20
+          path: ~/.cache/kotlin/${{ env.KOTLIN_VERSION }}
+          key: kotlin-compiler-${{ runner.os }}-${{ env.KOTLIN_VERSION }}
       - name: Install Kotlin compiler
         if: steps.cache-kotlin.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$HOME/.cache/kotlin/2.1.20"
-          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o "$RUNNER_TEMP/kotlin.zip"
-          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/2.1.20"
+          mkdir -p "$HOME/.cache/kotlin/$KOTLIN_VERSION"
+          curl -fsSL --retry 3 "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip" -o "$RUNNER_TEMP/kotlin.zip"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/$KOTLIN_VERSION"
       - name: Configure Kotlin compiler
-        run: echo "KOTLINC=$HOME/.cache/kotlin/2.1.20/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+        run: echo "KOTLINC=$HOME/.cache/kotlin/$KOTLIN_VERSION/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
       - name: Run checks, build APK and verify localized site
         run: |
           shellcheck scripts/*.sh
@@ -110,16 +113,16 @@ jobs:
         id: cache-kotlin
         uses: actions/cache@v4
         with:
-          path: ~/.cache/kotlin/2.1.20
-          key: kotlin-compiler-${{ runner.os }}-2.1.20
+          path: ~/.cache/kotlin/${{ env.KOTLIN_VERSION }}
+          key: kotlin-compiler-${{ runner.os }}-${{ env.KOTLIN_VERSION }}
       - name: Install Kotlin compiler
         if: steps.cache-kotlin.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$HOME/.cache/kotlin/2.1.20"
-          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o "$RUNNER_TEMP/kotlin.zip"
-          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/2.1.20"
+          mkdir -p "$HOME/.cache/kotlin/$KOTLIN_VERSION"
+          curl -fsSL --retry 3 "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip" -o "$RUNNER_TEMP/kotlin.zip"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/$KOTLIN_VERSION"
       - name: Configure Kotlin compiler
-        run: echo "KOTLINC=$HOME/.cache/kotlin/2.1.20/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+        run: echo "KOTLINC=$HOME/.cache/kotlin/$KOTLIN_VERSION/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
       - name: Boot disposable TV and exercise offline launch
         run: |
           sudo chmod 666 /dev/kvm

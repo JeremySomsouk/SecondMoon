@@ -88,17 +88,17 @@ enum class BackupErrorCode {
     INVALID_SANDWALK_COMPONENT
 }
 
-sealed class BackupDecodeResult {
+sealed interface BackupDecodeResult {
     data class Success(
         val payload: BackupPayload,
         val strippedPrivacyKeys: List<String> = emptyList(),
         val warnings: List<String> = emptyList()
-    ) : BackupDecodeResult()
+    ) : BackupDecodeResult
 
     data class Error(
         val code: BackupErrorCode,
         val message: String
-    ) : BackupDecodeResult()
+    ) : BackupDecodeResult
 }
 
 enum class BackupAppReferenceSource {
@@ -145,13 +145,15 @@ data class BackupReplacementSummary(
     val sandwalkAddedCount: Int,
     val sandwalkReplacedCount: Int,
     val sandwalkRemovedCount: Int,
-    val sandwalkChanged: Boolean
+    val sandwalkChanged: Boolean,
+    val layoutOtherChanged: Boolean = false
 ) {
     val hasAnyChanges: Boolean
         get() = pinsChanged ||
             foldersChanged ||
             customLabelsChanged ||
             hiddenChanged ||
+            layoutOtherChanged ||
             appearanceChanged ||
             startupChanged ||
             sandwalkChanged
@@ -167,9 +169,9 @@ data class BackupPreview(
     val canApply: Boolean = true
 )
 
-sealed class BackupPreviewResult {
-    data class Ready(val preview: BackupPreview) : BackupPreviewResult()
-    data class Invalid(val error: BackupDecodeResult.Error) : BackupPreviewResult()
+sealed interface BackupPreviewResult {
+    data class Ready(val preview: BackupPreview) : BackupPreviewResult
+    data class Invalid(val error: BackupDecodeResult.Error) : BackupPreviewResult
 }
 
 data class BackupSnapshot(
@@ -190,12 +192,12 @@ data class BackupStoreOps(
     val saveSandwalk: (Map<String, String>) -> Boolean
 )
 
-sealed class BackupApplyResult {
-    data class Applied(val snapshotBefore: BackupSnapshot) : BackupApplyResult()
+sealed interface BackupApplyResult {
+    data class Applied(val snapshotBefore: BackupSnapshot) : BackupApplyResult
     data class RolledBack(
         val failedStep: String,
         val rollbackFailures: List<String>
-    ) : BackupApplyResult()
+    ) : BackupApplyResult
 }
 
 object BackupLogic {
@@ -270,7 +272,8 @@ object BackupLogic {
             sandwalkAddedCount = addedCount,
             sandwalkReplacedCount = replacedCount,
             sandwalkRemovedCount = removedCount,
-            sandwalkChanged = currentSandwalk != incomingSandwalk
+            sandwalkChanged = currentSandwalk != incomingSandwalk,
+            layoutOtherChanged = current.layout != payload.layout
         )
 
         val warnings = mutableListOf<String>()

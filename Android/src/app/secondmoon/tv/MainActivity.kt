@@ -7,11 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,11 +25,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.LocalTime
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     companion object {
@@ -47,8 +49,10 @@ class MainActivity : Activity() {
         private var crashHandlerInstalled = false
     }
 
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = AppExecutors.persistence
+    private val bg = AppExecutors.background
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var backCallback: OnBackInvokedCallback? = null
     private val catalog by lazy { AppCatalog(applicationContext) }
     private val layoutStore by lazy { LayoutStore(applicationContext) }
     private val privacyStore by lazy { PrivacyStore(applicationContext) }
@@ -176,8 +180,15 @@ class MainActivity : Activity() {
         override fun onToggleAppLock(app: TvApp) {
             if (!privacy.hasPin) {
                 PinDialog.promptSetPin(this@MainActivity, getString(R.string.main_pin_set_to_lock), onPinCreated = { pin ->
-                    applyPrivacyUpdate(privacy.setPin(pin).lockApp(app.id))
-                    Toast.makeText(this@MainActivity, getString(R.string.main_app_locked_toast, app.name), Toast.LENGTH_SHORT).show()
+                    val current = privacy
+                    AppExecutors.background.execute {
+                        val next = current.setPin(pin).lockApp(app.id)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            applyPrivacyUpdate(next)
+                            Toast.makeText(this@MainActivity, getString(R.string.main_app_locked_toast, app.name), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 })
                 return
             }
@@ -326,6 +337,7 @@ class MainActivity : Activity() {
                 scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && !sandwalk.isOpen() && idleController.canRenderScene())
                 if (returnToLibraryFromControlCenter && library.isOpen()) {
                     returnToLibraryFromControlCenter = false
+                    library.restoreFocus()
                 } else {
                     dockIdBeforeControlCenter?.let { dock.setSelectedId(it) }
                     dockIdBeforeControlCenter = null
@@ -427,13 +439,24 @@ class MainActivity : Activity() {
         )
         applyAppearance(appearance, persist = false)
 
-        registerReceiver(changes, IntentFilter().apply {
+        val packageFilter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
-        })
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(changes, packageFilter, Context.RECEIVER_NOT_EXPORTED)
+            val callback = OnBackInvokedCallback { handleBackNavigation() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback,
+            )
+            backCallback = callback
+        } else {
+            registerReceiver(changes, packageFilter)
+        }
         receiverRegistered = true
     }
 
@@ -564,7 +587,7 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_PICK_WALLPAPER) {
             val uri: Uri = data?.data ?: return
             if (resultCode != RESULT_OK) return
-            worker.execute {
+            bg.execute {
                 val savedPath = appearanceStore.importWallpaper(uri)
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
@@ -585,7 +608,7 @@ class MainActivity : Activity() {
         pendingArtworkAppId = null
         val uri: Uri = data?.data ?: return
         if (resultCode != RESULT_OK || targetAppId == null) return
-        worker.execute {
+        bg.execute {
             val savedPath = layoutStore.importArtwork(uri, targetAppId)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
@@ -595,7 +618,7 @@ class MainActivity : Activity() {
                 }
                 val oldPath = layout.customArtwork[targetAppId]
                 applyLayoutUpdate(layout.setCustomArtwork(targetAppId, savedPath), persist = true)
-                worker.execute {
+                bg.execute {
                     if (oldPath != null && oldPath != savedPath) layoutStore.deleteArtwork(oldPath)
                     catalog.invalidateComponent(targetAppId)
                     runOnUiThread {
@@ -606,31 +629,41 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleBackNavigation(): Boolean {
+        if (!exitedToRecovery && receiverRegistered) {
+            if (::sandwalk.isInitialized && sandwalk.handleBack()) return true
+            if (controlCenter.handleBack()) return true
+            if (library.handleBack()) return true
+            if (dock.cancelMove()) return true
+        }
+        if (homeRoleHelper.isDefaultHome() || homeRoleHelper.isHomeIntent(intent)) return true
+        worker.execute { recoveryStore.markNormalExit() }
+        finish()
+        return true
+    }
+
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        if (!exitedToRecovery && receiverRegistered) {
-            if (::sandwalk.isInitialized && sandwalk.handleBack()) return
-            if (controlCenter.handleBack()) return
-            if (library.handleBack()) return
-            if (dock.cancelMove()) return
-        }
-        if (homeRoleHelper.isDefaultHome() || homeRoleHelper.isHomeIntent(intent)) return
-        recoveryStore.markNormalExit()
+        if (handleBackNavigation()) return
         super.onBackPressed()
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(markHealthyRunnable)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            backCallback = null
+        }
         if (::idleController.isInitialized) {
             idleController.onDestroy()
         }
         if (receiverRegistered) {
+            updater.detach()
             controlCenter.onPause()
             unregisterReceiver(changes)
             receiverRegistered = false
         }
         generation++
-        worker.shutdownNow()
         super.onDestroy()
     }
 
@@ -651,7 +684,7 @@ class MainActivity : Activity() {
         val token = ++generation
         val includeSideloaded = layout.includeSideloaded
         val customArtwork = layout.customArtwork
-        worker.execute {
+        bg.execute {
             if (targetPackage != null) {
                 catalog.invalidatePackage(targetPackage)
             }
@@ -769,8 +802,7 @@ class MainActivity : Activity() {
         if (::sandwalk.isInitialized) sandwalk.refreshIfOpen()
     }
 
-    private fun currentHour(): Int =
-        java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    private fun currentHour(): Int = LocalTime.now().hour
 
     private fun applyAppearance(next: AppearanceState, persist: Boolean) {
         appearance = next
@@ -785,6 +817,7 @@ class MainActivity : Activity() {
             focusIntensity = next.focusIntensity,
             showLabels = next.showAppLabels
         )
+        settings.applyStyle(style)
         dock.setMotion(next.motionEnabled)
         dock.setGlassStyle(style)
         library.setMotion(next.motionEnabled)
@@ -822,12 +855,16 @@ class MainActivity : Activity() {
             scene.setLocalWallpaperMode(true)
             return
         }
-        worker.execute {
+        bg.execute {
             val bitmap = appearanceStore.loadWallpaperBitmap(wpPath)
             val blur = bitmap?.let {
                 runCatching {
                     val low = Bitmap.createScaledBitmap(it, 36, 20, true)
-                    Bitmap.createBitmap(low, 2, 14, 32, 5)
+                    try {
+                        Bitmap.createBitmap(low, 2, 14, 32, 5)
+                    } finally {
+                        if (low !== it) low.recycle()
+                    }
                 }.getOrNull()
             }
             runOnUiThread {
@@ -864,8 +901,22 @@ class MainActivity : Activity() {
             (::controlCenter.isInitialized && controlCenter.isOpen()) ||
             (::sandwalk.isInitialized && sandwalk.isOpen())
         val mode = if (overlayOpen) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
-        if (::headerView.isInitialized) headerView.descendantFocusability = mode
-        if (::dock.isInitialized) dock.trayView.descendantFocusability = mode
+        val a11yMode = if (overlayOpen) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+        if (::headerView.isInitialized) {
+            headerView.descendantFocusability = mode
+            headerView.importantForAccessibility = a11yMode
+        }
+        if (::dock.isInitialized) {
+            dock.trayView.descendantFocusability = mode
+            dock.trayView.importantForAccessibility = a11yMode
+        }
+        if (::idleController.isInitialized) {
+            idleController.setObscured(overlayOpen)
+        }
     }
 
     private fun openControlCenter() {
@@ -906,12 +957,14 @@ class MainActivity : Activity() {
         if (crashHandlerInstalled) return
         synchronized(MainActivity::class.java) {
             if (crashHandlerInstalled) return
+            // Capture store (backed by applicationContext.filesDir), never the MainActivity instance.
+            val store = recoveryStore
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
                 runCatching {
-                    recoveryStore.recordUncaughtCrash(
+                    store.recordUncaughtCrash(
                         System.currentTimeMillis(),
-                        throwable.javaClass.simpleName
+                        throwable.javaClass.simpleName,
                     )
                 }
                 previous?.uncaughtException(thread, throwable)
@@ -1061,7 +1114,7 @@ class MainActivity : Activity() {
             type = "application/json"
             putExtra(Intent.EXTRA_TITLE, "secondmoon-backup.json")
         }
-        return intent.resolveActivity(packageManager) != null
+        return packageManager.resolveActivityCompat(intent, 0) != null
     }
 
     private fun canOpenDocument(): Boolean {
@@ -1069,7 +1122,7 @@ class MainActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
         }
-        return intent.resolveActivity(packageManager) != null
+        return packageManager.resolveActivityCompat(intent, 0) != null
     }
 
     private fun showBackupMenu() {
@@ -1133,34 +1186,39 @@ class MainActivity : Activity() {
 
     private fun showBackupImportChooser() {
         val dir = backupDir()
-        val localFiles = dir.listFiles { file -> file.isFile && file.name.endsWith(".json", ignoreCase = true) }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
-        val pickerAvailable = canOpenDocument()
-        if (localFiles.isEmpty() && !pickerAvailable) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.backup_import)
-                .setMessage(R.string.backup_import_none_found)
-                .setPositiveButton(R.string.action_ok, null)
-                .show()
-            return
-        }
-        val labels = ArrayList<String>(localFiles.size + 1)
-        localFiles.forEach { labels.add(it.name) }
-        if (pickerAvailable) {
-            labels.add(getString(R.string.backup_import_choose_file))
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.backup_import_select_title)
-            .setItems(labels.toTypedArray()) { _, idx ->
-                if (idx < localFiles.size) {
-                    readAndPreviewBackupFromFile(localFiles[idx])
-                } else {
-                    launchBackupImportPicker()
+        bg.execute {
+            val localFiles = dir.listFiles { file -> file.isFile && file.name.endsWith(".json", ignoreCase = true) }
+                ?.sortedByDescending { it.lastModified() }
+                .orEmpty()
+            val pickerAvailable = canOpenDocument()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (localFiles.isEmpty() && !pickerAvailable) {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.backup_import)
+                        .setMessage(R.string.backup_import_none_found)
+                        .setPositiveButton(R.string.action_ok, null)
+                        .show()
+                    return@runOnUiThread
                 }
+                val labels = ArrayList<String>(localFiles.size + 1)
+                localFiles.forEach { labels.add(it.name) }
+                if (pickerAvailable) {
+                    labels.add(getString(R.string.backup_import_choose_file))
+                }
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.backup_import_select_title)
+                    .setItems(labels.toTypedArray()) { _, idx ->
+                        if (idx < localFiles.size) {
+                            readAndPreviewBackupFromFile(localFiles[idx])
+                        } else {
+                            launchBackupImportPicker()
+                        }
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        }
     }
 
     private fun launchBackupImportPicker() {
@@ -1175,39 +1233,42 @@ class MainActivity : Activity() {
     }
 
     private fun readAndPreviewBackupFromFile(file: File) {
-        worker.execute {
+        val installedIds = apps.mapTo(mutableSetOf()) { it.id }
+        bg.execute {
             val json = runCatching {
                 if (file.length() > BackupPayload.MAX_BACKUP_BYTES.toLong()) null
                 else file.readText(Charsets.UTF_8)
             }.getOrNull()
+            val previewResult = json?.let { backupManager.previewJson(it, installedIds) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (json == null) {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (previewResult == null) {
                     Toast.makeText(this, R.string.backup_import_read_failed, Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                showBackupPreviewForJson(json)
+                showBackupPreviewResult(previewResult)
             }
         }
     }
 
     private fun readAndPreviewBackupFromUri(uri: Uri) {
-        worker.execute {
+        val installedIds = apps.mapTo(mutableSetOf()) { it.id }
+        bg.execute {
             val json = backupManager.readFromUri(contentResolver, uri)
+            val previewResult = json?.let { backupManager.previewJson(it, installedIds) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (json == null) {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (previewResult == null) {
                     Toast.makeText(this, R.string.backup_import_read_failed, Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                showBackupPreviewForJson(json)
+                showBackupPreviewResult(previewResult)
             }
         }
     }
 
-    private fun showBackupPreviewForJson(json: String) {
-        val installedIds = apps.mapTo(mutableSetOf()) { it.id }
-        when (val result = backupManager.previewJson(json, installedIds)) {
+    private fun showBackupPreviewResult(result: BackupPreviewResult) {
+        when (result) {
             is BackupPreviewResult.Invalid -> {
                 AlertDialog.Builder(this)
                     .setTitle(R.string.backup_preview_title)
@@ -1303,14 +1364,25 @@ class MainActivity : Activity() {
     private fun applyBackupPayload(payload: BackupPayload) {
         worker.execute {
             val result = backupManager.apply(payload)
+            val reloaded = if (result is BackupApplyResult.Applied) {
+                Quadruple(
+                    layoutStore.load(),
+                    appearanceStore.load(),
+                    startupStore.load(),
+                    sandwalkStore.load(),
+                )
+            } else {
+                null
+            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when (result) {
                     is BackupApplyResult.Applied -> {
-                        layout = layoutStore.load()
-                        appearance = appearanceStore.load()
-                        startupPreference = startupStore.load()
-                        sandwalkState = sandwalkStore.load()
+                        val (nextLayout, nextAppearance, nextStartup, nextSandwalk) = reloaded!!
+                        layout = nextLayout
+                        appearance = nextAppearance
+                        startupPreference = nextStartup
+                        sandwalkState = nextSandwalk
                         applyAppearance(appearance, persist = false)
                         val keepDockFocus = !library.isOpen() && !controlCenter.isOpen() && !sandwalk.isOpen()
                         dock.updateCatalogAndRender(apps, layout, requestFocus = keepDockFocus)
@@ -1332,16 +1404,19 @@ class MainActivity : Activity() {
         }
     }
 
+    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
     private fun openSandwalkFromDock(): Boolean {
         if (!sandwalkState.enabled || dock.isMoving() || library.isOpen() || controlCenter.isOpen()) {
             return false
         }
+        val opened = sandwalk.open(practice = false, initialHeld = setOf(SandwalkDirection.DOWN))
+        if (!opened) return false
         dockIdBeforeSandwalk = dock.getSelectedId()
         idleController.setObscured(true)
         scene.animateWind(false)
-        val opened = sandwalk.open(practice = false, initialHeld = setOf(SandwalkDirection.DOWN))
-        if (opened) updateBackgroundFocusability()
-        return opened
+        updateBackgroundFocusability()
+        return true
     }
 
     private fun launchFromSandwalk(route: SandwalkRoute, componentId: String) {

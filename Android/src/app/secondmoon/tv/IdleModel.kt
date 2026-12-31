@@ -16,7 +16,7 @@ enum class IdleTimeoutOption(
 
     companion object {
         fun fromId(id: String?): IdleTimeoutOption? =
-            if (id == null) null else values().firstOrNull { it.id == id }
+            if (id == null) null else entries.firstOrNull { it.id == id }
     }
 }
 
@@ -34,159 +34,27 @@ data class IdlePreference(
 }
 
 /** Pure-Kotlin JSON codec for IdlePreference with strict bounds validation. */
-object IdleCodec {
+internal object IdleCodec {
     private const val MAX_JSON_LENGTH = 4096
 
     fun encode(pref: IdlePreference): String = buildString {
         append('{')
         append("\"schemaVersion\":"); append(pref.schemaVersion); append(',')
-        append("\"timeout\":"); appendQuote(pref.timeout.id)
+        append("\"timeout\":"); MiniJson.appendQuoted(this, pref.timeout.id)
         append('}')
     }
 
     fun decode(json: String): IdlePreference? {
         if (json.isEmpty() || json.length > MAX_JSON_LENGTH) return null
-        return try {
-            val root = MinimalJson(json).parseRoot() as? Map<*, *> ?: return null
-            val rawSchema = root["schemaVersion"]
-            if (rawSchema != null && rawSchema !is Number) return null
-            val schema = (rawSchema as? Number)?.toInt() ?: IdlePreference.CURRENT_SCHEMA_VERSION
-            if (schema < 1 || schema > IdlePreference.CURRENT_SCHEMA_VERSION) return null
-            val rawTimeout = root["timeout"]
-            if (rawTimeout != null && rawTimeout !is String) return null
-            val timeout = IdleTimeoutOption.fromId(rawTimeout as? String) ?: IdleTimeoutOption.OFF
-            IdlePreference(schemaVersion = schema, timeout = timeout)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun StringBuilder.appendQuote(value: String) {
-        append('"')
-        for (ch in value) {
-            when (ch) {
-                '"' -> append("\\\"")
-                '\\' -> append("\\\\")
-                '\b' -> append("\\b")
-                '\u000C' -> append("\\f")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                else -> if (ch.code < 0x20) {
-                    append("\\u")
-                    append(ch.code.toString(16).padStart(4, '0'))
-                } else {
-                    append(ch)
-                }
-            }
-        }
-        append('"')
-    }
-
-    private class MinimalJson(private val src: String) {
-        private var pos = 0
-
-        fun parseRoot(): Any? {
-            skipWs()
-            val value = parseValue()
-            skipWs()
-            if (pos != src.length) throw IllegalArgumentException("Trailing data")
-            return value
-        }
-
-        private fun parseValue(): Any? {
-            skipWs()
-            if (pos >= src.length) throw IllegalArgumentException("Unexpected end")
-            return when (src[pos]) {
-                '{' -> parseObject()
-                '"' -> parseString()
-                't' -> parseLiteral("true", true)
-                'f' -> parseLiteral("false", false)
-                'n' -> parseLiteral("null", null)
-                '-', in '0'..'9' -> parseNumber()
-                else -> throw IllegalArgumentException("Unexpected char")
-            }
-        }
-
-        private fun parseObject(): Map<String, Any?> {
-            expect('{')
-            val map = LinkedHashMap<String, Any?>()
-            skipWs()
-            if (peek('}')) { pos++; return map }
-            while (true) {
-                skipWs()
-                val key = parseString()
-                skipWs()
-                expect(':')
-                map[key] = parseValue()
-                skipWs()
-                when {
-                    peek(',') -> pos++
-                    peek('}') -> { pos++; return map }
-                    else -> throw IllegalArgumentException("Expected , or }")
-                }
-            }
-        }
-
-        private fun parseString(): String {
-            expect('"')
-            val sb = StringBuilder()
-            while (pos < src.length) {
-                val ch = src[pos++]
-                when (ch) {
-                    '"' -> return sb.toString()
-                    '\\' -> {
-                        if (pos >= src.length) throw IllegalArgumentException("Unterminated escape")
-                        when (val esc = src[pos++]) {
-                            '"' -> sb.append('"')
-                            '\\' -> sb.append('\\')
-                            '/' -> sb.append('/')
-                            'b' -> sb.append('\b')
-                            'f' -> sb.append('\u000C')
-                            'n' -> sb.append('\n')
-                            'r' -> sb.append('\r')
-                            't' -> sb.append('\t')
-                            'u' -> {
-                                if (pos + 4 > src.length) throw IllegalArgumentException("Bad unicode")
-                                sb.append(src.substring(pos, pos + 4).toInt(16).toChar())
-                                pos += 4
-                            }
-                            else -> throw IllegalArgumentException("Invalid escape '\\$esc'")
-                        }
-                    }
-                    else -> {
-                        if (ch.code < 0x20) throw IllegalArgumentException("Control char")
-                        sb.append(ch)
-                    }
-                }
-            }
-            throw IllegalArgumentException("Unterminated string")
-        }
-
-        private fun parseLiteral(literal: String, value: Any?): Any? {
-            if (!src.startsWith(literal, pos)) throw IllegalArgumentException("Expected $literal")
-            pos += literal.length
-            return value
-        }
-
-        private fun parseNumber(): Number {
-            val start = pos
-            if (peek('-')) pos++
-            if (pos >= src.length || src[pos] !in '0'..'9') throw IllegalArgumentException("Invalid number")
-            if (src[pos] == '0') pos++ else while (pos < src.length && src[pos] in '0'..'9') pos++
-            return src.substring(start, pos).toLong()
-        }
-
-        private fun skipWs() {
-            while (pos < src.length && src[pos] in charArrayOf(' ', '\t', '\r', '\n')) pos++
-        }
-
-        private fun peek(c: Char): Boolean = pos < src.length && src[pos] == c
-
-        private fun expect(c: Char) {
-            if (!peek(c)) throw IllegalArgumentException("Expected $c")
-            pos++
-        }
+        val root = MiniJson.parseObjectOrNull(json) ?: return null
+        val rawSchema = root["schemaVersion"]
+        if (rawSchema != null && rawSchema !is Number) return null
+        val schema = (rawSchema as? Number)?.toInt() ?: IdlePreference.CURRENT_SCHEMA_VERSION
+        if (schema < 1 || schema > IdlePreference.CURRENT_SCHEMA_VERSION) return null
+        val rawTimeout = root["timeout"]
+        if (rawTimeout != null && rawTimeout !is String) return null
+        val timeout = IdleTimeoutOption.fromId(rawTimeout as? String) ?: IdleTimeoutOption.OFF
+        return IdlePreference(schemaVersion = schema, timeout = timeout)
     }
 }
 

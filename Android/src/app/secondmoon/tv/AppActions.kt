@@ -9,14 +9,14 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 
-enum class AppSurface {
+internal enum class AppSurface {
     DOCK,
     ALL_APPS,
     FOLDER,
     MANAGE
 }
 
-interface AppActionCallbacks {
+internal interface AppActionCallbacks {
     fun onUpdateLayout(transform: (LayoutState) -> LayoutState)
     fun onStartMove(app: TvApp, surface: AppSurface, folderId: String?)
     fun onPickArtwork(app: TvApp)
@@ -27,7 +27,7 @@ interface AppActionCallbacks {
     fun onAssignSandwalk(app: TvApp) {}
 }
 
-object AppActions {
+internal object AppActions {
     fun showAppActions(
         activity: Activity,
         app: TvApp,
@@ -50,9 +50,20 @@ object AppActions {
             } else {
                 options.add(activity.getString(R.string.app_action_pin) to {
                     val availableIds = catalog.mapTo(mutableSetOf()) { it.id }
-                    when (val result = layout.pinApp(app.id, availableIds)) {
-                        is PinResult.Updated -> callbacks.onUpdateLayout { result.state }
-                        is PinResult.DockFull -> showReplacePinDialog(activity, app, displayName, layout, catalog, callbacks)
+                    var dockFull = false
+                    var latestLayout = layout
+                    callbacks.onUpdateLayout { current ->
+                        latestLayout = current
+                        when (val result = current.pinApp(app.id, availableIds)) {
+                            is PinResult.Updated -> result.state
+                            is PinResult.DockFull -> {
+                                dockFull = true
+                                current
+                            }
+                        }
+                    }
+                    if (dockFull) {
+                        showReplacePinDialog(activity, app, displayName, latestLayout, catalog, callbacks)
                     }
                 })
             }
@@ -111,7 +122,7 @@ object AppActions {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${app.entry.packageName}")
         )
-        if (appInfoIntent.resolveActivity(activity.packageManager) != null) {
+        if (activity.packageManager.resolveActivityCompat(appInfoIntent, 0) != null) {
             options.add(activity.getString(R.string.app_action_info) to {
                 callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, activity.getString(R.string.app_action_open_info_title)) {
                     runCatching { activity.startActivity(appInfoIntent) }
@@ -124,7 +135,7 @@ object AppActions {
             Intent.ACTION_DELETE,
             Uri.parse("package:${app.entry.packageName}")
         )
-        if (uninstallIntent.resolveActivity(activity.packageManager) != null) {
+        if (activity.packageManager.resolveActivityCompat(uninstallIntent, 0) != null) {
             options.add(activity.getString(R.string.app_action_uninstall) to {
                 callbacks.onRequirePin(ProtectedAction.MANAGE_SETTINGS, activity.getString(R.string.app_action_uninstall_title, displayName)) {
                     runCatching { activity.startActivity(uninstallIntent) }
@@ -133,6 +144,7 @@ object AppActions {
             })
         }
 
+        if (activity.isFinishing || activity.isDestroyed) return
         val dialogTitle = if (layoutBlocked) activity.getString(R.string.app_action_title_locked, displayName) else displayName
         val labels = options.map { it.first }.toTypedArray()
         AlertDialog.Builder(activity)
@@ -442,7 +454,7 @@ object AppActions {
         layout: LayoutState,
         callbacks: AppActionCallbacks
     ) {
-        val densities = GridDensity.values()
+        val densities = GridDensity.entries
         val labels = densities.map { activity.label(it) }.toTypedArray()
         val checked = densities.indexOf(layout.gridDensity).coerceAtLeast(0)
         AlertDialog.Builder(activity)
@@ -475,6 +487,6 @@ object AppActions {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
         }
-        return intent.resolveActivity(activity.packageManager) != null
+        return activity.packageManager.resolveActivityCompat(intent, 0) != null
     }
 }

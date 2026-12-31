@@ -18,9 +18,9 @@ data class AppFolder(
     val sortMode: SortMode = SortMode.MANUAL
 )
 
-sealed class PinResult {
-    data class Updated(val state: LayoutState) : PinResult()
-    data class DockFull(val currentPins: List<String>) : PinResult()
+sealed interface PinResult {
+    data class Updated(val state: LayoutState) : PinResult
+    data class DockFull(val currentPins: List<String>) : PinResult
 }
 
 data class LayoutState(

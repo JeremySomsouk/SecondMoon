@@ -15,75 +15,43 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executor
 
 /** Atomic local storage for IdlePreference in filesDir/idle.json. */
-class IdleStore(private val context: Context) {
-    private val file = File(context.filesDir, "idle.json")
-    private val tempFile = File(context.filesDir, "idle.json.tmp")
+internal class IdleStore(context: Context) {
+    private val file = File(context.applicationContext.filesDir, "idle.json")
 
-    @Synchronized
-    fun load(): IdlePreference {
-        if (!file.exists()) return IdlePreference()
-        return runCatching {
-            IdleCodec.decode(file.readText(Charsets.UTF_8)) ?: IdlePreference()
-        }.getOrElse { IdlePreference() }
-    }
+    fun load(): IdlePreference =
+        AtomicFileOps.readWithFallback(file, IdleCodec::decode, ::IdlePreference)
 
-    @Synchronized
-    fun save(preference: IdlePreference): Boolean {
-        return runCatching {
-            file.parentFile?.mkdirs()
-            val encoded = IdleCodec.encode(preference).toByteArray(Charsets.UTF_8)
-            FileOutputStream(tempFile).use { out ->
-                out.write(encoded)
-                out.flush()
-                out.fd.sync()
-            }
-            try {
-                Files.move(
-                    tempFile.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(tempFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-            true
-        }.getOrElse {
-            tempFile.delete()
-            false
-        }
-    }
+    fun save(preference: IdlePreference): Boolean =
+        AtomicFileOps.writeUtf8(file, IdleCodec.encode(preference))
 }
 
 /**
  * Android lifecycle and animation wrapper around [IdleStateMachine].
  * Coordinates OLED idle fade, Ambient/Dreaming & screen-off suspension,
- * rendering gating, and wake-key consumption without activating focused tiles.
+ * rendering gating (including obscured overlays), and wake-key consumption without activating tiles.
  */
-class IdleController(
+internal class IdleController(
     private val activity: Activity,
     private val worker: Executor,
     private val fadeViews: List<View>,
     initialMotionEnabled: Boolean,
-    private val onRenderAllowedChanged: (Boolean) -> Unit
+    private val onRenderAllowedChanged: (Boolean) -> Unit,
 ) {
     private val store = IdleStore(activity.applicationContext)
     private val handler = Handler(Looper.getMainLooper())
-    private val powerManager = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
-    private var preference = store.load()
+    private val powerManager = activity.getSystemService(PowerManager::class.java)
+    private var preference = IdlePreference()
     private val machine = IdleStateMachine(
         initialTimeout = preference.timeout,
-        initialMotionEnabled = initialMotionEnabled
+        initialMotionEnabled = initialMotionEnabled,
     )
     private var lastAppliedAlpha = 1f
     private var lastRenderAllowed: Boolean? = null
+    private var lastSnapshot: IdleSnapshot = machine.snapshot(SystemClock.uptimeMillis())
+    private var activeDialog: AlertDialog? = null
     private var receiverRegistered = false
     private var destroyed = false
 
@@ -118,14 +86,25 @@ class IdleController(
             activity.registerReceiver(systemStateReceiver, filter)
         }
         receiverRegistered = true
+
+        // Load saved idle timeout off the UI thread to avoid cold-start disk I/O jank.
+        worker.execute {
+            val loaded = store.load()
+            handler.post {
+                if (destroyed) return@post
+                if (loaded.timeout != preference.timeout) {
+                    preference = loaded
+                    applySnapshot(machine.setTimeout(loaded.timeout, SystemClock.uptimeMillis()))
+                }
+            }
+        }
     }
 
     fun currentTimeout(): IdleTimeoutOption = preference.timeout
 
     fun currentTimeoutLabel(): String = activity.label(preference.timeout)
 
-    fun canRenderScene(): Boolean =
-        !destroyed && !machine.isInIdle() && !machine.isSuspended()
+    fun canRenderScene(): Boolean = !destroyed && lastSnapshot.shouldRenderScene
 
     fun setMotionEnabled(enabled: Boolean) {
         if (destroyed) return
@@ -179,7 +158,7 @@ class IdleController(
             phase = phase,
             keyCode = event.keyCode,
             nowMs = SystemClock.uptimeMillis(),
-            isSystemKey = isSystemKey(event.keyCode)
+            isSystemKey = isSystemKey(event.keyCode),
         )
         applySnapshot(snapshot)
         return action == WakeAction.CONSUME_WAKE
@@ -192,21 +171,26 @@ class IdleController(
     }
 
     fun showSettingsDialog(context: Context) {
-        val options = IdleTimeoutOption.values()
+        if (destroyed || activity.isFinishing || activity.isDestroyed) return
+        activeDialog?.dismiss()
+        val options = IdleTimeoutOption.entries
         val labels = options.map { context.label(it) }.toTypedArray()
         val checked = options.indexOf(preference.timeout).coerceAtLeast(0)
-        AlertDialog.Builder(context)
+        activeDialog = AlertDialog.Builder(context)
             .setTitle(R.string.idle_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, idx ->
                 dialog.dismiss()
                 setTimeout(options[idx])
             }
             .setNegativeButton(R.string.action_cancel, null)
+            .setOnDismissListener { activeDialog = null }
             .show()
     }
 
     fun onDestroy() {
         destroyed = true
+        activeDialog?.dismiss()
+        activeDialog = null
         handler.removeCallbacksAndMessages(null)
         fadeViews.forEach { it.animate().cancel() }
         if (receiverRegistered) {
@@ -221,6 +205,7 @@ class IdleController(
     }
 
     private fun applySnapshot(snapshot: IdleSnapshot) {
+        lastSnapshot = snapshot
         handler.removeCallbacks(idleRunnable)
         if (snapshot.shouldScheduleTimer && snapshot.nextTimeoutDelayMs > 0L) {
             handler.postDelayed(idleRunnable, snapshot.nextTimeoutDelayMs)
@@ -245,7 +230,7 @@ class IdleController(
             }
         }
 
-        val renderAllowed = snapshot.phase == IdlePhase.ACTIVE
+        val renderAllowed = snapshot.shouldRenderScene
         if (lastRenderAllowed != renderAllowed) {
             lastRenderAllowed = renderAllowed
             onRenderAllowedChanged(renderAllowed)

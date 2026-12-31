@@ -4,10 +4,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Android helper orchestrating backup export, validation, dry-run preview, and atomic apply with rollback.
@@ -15,7 +11,7 @@ import java.nio.file.StandardCopyOption
  *
  * Accepts optional Sandwalk load/save lambdas so Wave 2 can wire SandwalkStore directly without coupling here.
  */
-class BackupManager(
+internal class BackupManager(
     private val layoutStore: LayoutStore,
     private val appearanceStore: AppearanceStore,
     private val startupStore: StartupStore,
@@ -50,36 +46,8 @@ class BackupManager(
 
     fun exportJson(): String = BackupCodec.encode(exportBackup())
 
-    fun exportToFile(target: File): Boolean = runCatching {
-        target.parentFile?.mkdirs()
-        val temp = File(target.parentFile ?: target.absoluteFile.parentFile, "${target.name}.tmp")
-        val bytes = exportJson().toByteArray(Charsets.UTF_8)
-        try {
-            FileOutputStream(temp).use { out ->
-                out.write(bytes)
-                out.flush()
-                out.fd.sync()
-            }
-            try {
-                Files.move(
-                    temp.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    temp.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            }
-            true
-        } catch (error: Exception) {
-            temp.delete()
-            throw error
-        }
-    }.getOrElse { false }
+    fun exportToFile(target: File): Boolean =
+        AtomicFileOps.writeUtf8(target, exportJson(), keepBackup = false)
 
     fun exportToUri(contentResolver: ContentResolver, uri: Uri): Boolean = runCatching {
         val bytes = exportJson().toByteArray(Charsets.UTF_8)

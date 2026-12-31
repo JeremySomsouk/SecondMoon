@@ -21,7 +21,7 @@ import android.widget.TextView
  * Physical directions (Up/Down/Left/Right) stay fixed even in RTL layouts.
  * Rendering strictly reads session/state and never triggers app launches.
  */
-class SandwalkOverlay(
+internal class SandwalkOverlay(
     private val context: Context,
     private val stateProvider: () -> SandwalkState,
     private val catalogProvider: () -> List<TvApp>,
@@ -101,7 +101,9 @@ class SandwalkOverlay(
     private data class ArmViews(
         val container: LinearLayout,
         val header: TextView,
-        val body: TextView
+        val body: TextView,
+        var normalBg: GradientDrawable,
+        var highlightedBg: GradientDrawable,
     )
 
     private val arms = LinkedHashMap<SandwalkDirection, ArmViews>()
@@ -136,7 +138,7 @@ class SandwalkOverlay(
         val armMinH = context.dp(92)
         val sideMargin = context.dp(12)
 
-        for (dir in SandwalkDirection.values()) {
+        for (dir in SandwalkDirection.entries) {
             val views = buildArmViews(dir)
             views.container.minimumHeight = armMinH
             arms[dir] = views
@@ -202,6 +204,12 @@ class SandwalkOverlay(
             shape = GradientDrawable.OVAL
             setColor(0xe61c120d.toInt())
             setStroke(context.dp(2), style.accent.underline)
+        }
+        for (arm in arms.values) {
+            arm.header.setTextColor(style.accent.underline)
+            arm.normalBg = armBackground(highlighted = false)
+            arm.highlightedBg = armBackground(highlighted = true)
+            arm.container.background = arm.normalBg
         }
         if (session.isOpen) {
             render(animateTrail = false)
@@ -283,12 +291,13 @@ class SandwalkOverlay(
                 return true
             }
             if (event.action == KeyEvent.ACTION_DOWN) {
+                val catalogMap = catalogById()
                 val (next, action) = SandwalkLogic.onDirectionDown(
                     session = session,
                     direction = dir,
                     repeatCount = event.repeatCount,
                     state = stateProvider(),
-                    catalogById = catalogById(),
+                    catalogById = catalogMap,
                     layout = layoutProvider(),
                     lockedAppIds = lockedAppIds(),
                     hasPin = privacyProvider().hasPin
@@ -296,19 +305,19 @@ class SandwalkOverlay(
                 session = next
                 when (action) {
                     is SandwalkAction.PathSelected -> {
-                        render(animateTrail = true)
-                        announce(localizedPathAnnouncement(action.first))
+                        render(animateTrail = true, catalogMap = catalogMap)
+                        announce(localizedPathAnnouncement(action.first, catalogMap))
                     }
                     is SandwalkAction.PracticeHit -> {
-                        render(animateTrail = true)
-                        announce(localizedStatusMessage() ?: context.statusAccessibilityText(action.status))
+                        render(animateTrail = true, catalogMap = catalogMap)
+                        announce(localizedStatusMessage(catalogMap) ?: context.statusAccessibilityText(action.status))
                     }
                     is SandwalkAction.SlotUnavailable -> {
-                        render(animateTrail = true)
-                        announce(localizedStatusMessage() ?: context.getString(R.string.sandwalk_a11y_unavailable_slot))
+                        render(animateTrail = true, catalogMap = catalogMap)
+                        announce(localizedStatusMessage(catalogMap) ?: context.getString(R.string.sandwalk_a11y_unavailable_slot))
                     }
                     is SandwalkAction.Launch -> {
-                        render(animateTrail = true)
+                        render(animateTrail = true, catalogMap = catalogMap)
                         onLaunchComponent(action.route, action.componentId)
                     }
                     SandwalkAction.None -> Unit
@@ -333,16 +342,15 @@ class SandwalkOverlay(
         return false
     }
 
-    private fun render(animateTrail: Boolean) {
+    private fun render(animateTrail: Boolean, catalogMap: Map<String, CatalogEntry> = catalogById()) {
         val state = stateProvider()
-        val catalogMap = catalogById()
         val layout = layoutProvider()
         val lockedIds = lockedAppIds()
         val hasPin = privacyProvider().hasPin
         val first = session.first
         val second = session.second
 
-        val statusMsg = localizedStatusMessage()
+        val statusMsg = localizedStatusMessage(catalogMap)
         if (session.phase == SandwalkPhase.MAP) {
             hubTitleView.text = context.getString(
                 if (session.practiceMode) R.string.sandwalk_hub_practice else R.string.sandwalk_hub_title
@@ -367,7 +375,7 @@ class SandwalkOverlay(
         }
 
         val emptyText = context.getString(R.string.sandwalk_empty_slot)
-        for (dir in SandwalkDirection.values()) {
+        for (dir in SandwalkDirection.entries) {
             val arm = arms[dir] ?: continue
             val dirLabel = context.label(dir)
             if (session.phase == SandwalkPhase.MAP) {
@@ -375,7 +383,7 @@ class SandwalkOverlay(
                 arm.header.text = "${dir.arrow}  $dirLabel"
                 arm.body.text = if (summary.isEmpty()) emptyText else summary.joinToString("  ·  ")
                 arm.body.setTextColor(if (summary.isEmpty()) 0xa8ffe0c4.toInt() else 0xffffefdc.toInt())
-                arm.container.background = armBackground(highlighted = false)
+                arm.container.background = arm.normalBg
                 arm.container.contentDescription = if (summary.isEmpty()) {
                     context.getString(R.string.sandwalk_a11y_arm_empty, dirLabel)
                 } else {
@@ -395,7 +403,7 @@ class SandwalkOverlay(
                         SandwalkSlotStatus.Hidden -> 0xa0ffe0c4.toInt()
                     }
                 )
-                arm.container.background = armBackground(highlighted = highlighted)
+                arm.container.background = if (highlighted) arm.highlightedBg else arm.normalBg
                 arm.container.contentDescription = context.getString(
                     R.string.sandwalk_a11y_slot,
                     context.routeLabel(route),
@@ -470,18 +478,20 @@ class SandwalkOverlay(
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        val normalBg = armBackground(highlighted = false)
+        val highlightedBg = armBackground(highlighted = true)
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
-            background = armBackground(highlighted = false)
+            background = normalBg
             addView(header, LinearLayout.LayoutParams(-1, -2))
             addView(body, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = context.dp(4)
             })
         }
-        return ArmViews(container, header, body)
+        return ArmViews(container, header, body, normalBg, highlightedBg)
     }
 
     private fun catalogById(): Map<String, CatalogEntry> =
@@ -521,14 +531,14 @@ class SandwalkOverlay(
         return labels
     }
 
-    private fun localizedStatusMessage(): String? {
+    private fun localizedStatusMessage(catalogMap: Map<String, CatalogEntry> = catalogById()): String? {
         val first = session.first ?: return null
         val second = session.second ?: return null
         val route = SandwalkRoute(first, second)
         val routeText = context.routeLabel(route)
         val status = SandwalkLogic.resolveSlot(
             componentId = stateProvider().routes[route],
-            catalogById = catalogById(),
+            catalogById = catalogMap,
             layout = layoutProvider(),
             lockedAppIds = lockedAppIds(),
             hasPin = privacyProvider().hasPin
@@ -554,13 +564,15 @@ class SandwalkOverlay(
         }
     }
 
-    private fun localizedPathAnnouncement(first: SandwalkDirection): String {
+    private fun localizedPathAnnouncement(
+        first: SandwalkDirection,
+        catalogMap: Map<String, CatalogEntry> = catalogById(),
+    ): String {
         val state = stateProvider()
-        val catalogMap = catalogById()
         val layout = layoutProvider()
         val lockedIds = lockedAppIds()
         val hasPin = privacyProvider().hasPin
-        val parts = SandwalkDirection.values().map { second ->
+        val parts = SandwalkDirection.entries.map { second ->
             val route = SandwalkRoute(first, second)
             val status = SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin)
             context.getString(R.string.sandwalk_a11y_slot, context.label(second), context.statusAccessibilityText(status))
@@ -577,7 +589,7 @@ class SandwalkOverlay(
         val header = context.getString(
             if (practiceMode) R.string.sandwalk_a11y_practice_header else R.string.sandwalk_a11y_map_header
         )
-        val armsText = SandwalkDirection.values().map { dir ->
+        val armsText = SandwalkDirection.entries.map { dir ->
             val count = SandwalkRoute.forFirst(dir).count { route ->
                 SandwalkLogic.resolveSlot(state.routes[route], catalogMap, layout, lockedIds, hasPin) is SandwalkSlotStatus.Available
             }
@@ -617,42 +629,54 @@ class SandwalkOverlay(
             color = 0x26ffd9a8
         }
 
+        private val haloRadiusPx = context.dp(88).toFloat()
+        private val verticalInsetPx = context.dp(92).toFloat()
+        private val horizontalInsetPx = context.dp(220).toFloat()
+        private var cx = 0f
+        private var cy = 0f
+        private val anchorX = FloatArray(SandwalkDirection.entries.size)
+        private val anchorY = FloatArray(SandwalkDirection.entries.size)
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            cx = w / 2f
+            cy = h / 2f
+            anchorX[SandwalkDirection.UP.ordinal] = cx
+            anchorY[SandwalkDirection.UP.ordinal] = verticalInsetPx
+            anchorX[SandwalkDirection.DOWN.ordinal] = cx
+            anchorY[SandwalkDirection.DOWN.ordinal] = h - verticalInsetPx
+            anchorX[SandwalkDirection.LEFT.ordinal] = horizontalInsetPx
+            anchorY[SandwalkDirection.LEFT.ordinal] = cy
+            anchorX[SandwalkDirection.RIGHT.ordinal] = w - horizontalInsetPx
+            anchorY[SandwalkDirection.RIGHT.ordinal] = cy
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val cx = width / 2f
-            val cy = height / 2f
             val accent = glassStyle.accent.underline
             activePaint.color = (accent and 0x00ffffff) or (0xdc shl 24)
             haloPaint.color = (accent and 0x00ffffff) or (0x24 shl 24)
 
-            canvas.drawCircle(cx, cy, context.dp(88).toFloat(), haloPaint)
+            canvas.drawCircle(cx, cy, haloRadiusPx, haloPaint)
 
-            for (dir in SandwalkDirection.values()) {
-                val (tx, ty) = anchorFor(dir, cx, cy)
-                canvas.drawLine(cx, cy, tx, ty, guidePaint)
+            for (i in anchorX.indices) {
+                canvas.drawLine(cx, cy, anchorX[i], anchorY[i], guidePaint)
             }
 
             val first = session.first
             val second = session.second
             if (first != null) {
-                val (fx, fy) = anchorFor(first, cx, cy)
+                val fx = anchorX[first.ordinal]
+                val fy = anchorY[first.ordinal]
                 val p1 = if (second == null) trailProgress else 1f
                 canvas.drawLine(cx, cy, cx + (fx - cx) * p1, cy + (fy - cy) * p1, activePaint)
                 if (second != null) {
-                    val (sx, sy) = anchorFor(second, cx, cy)
+                    val sx = anchorX[second.ordinal]
+                    val sy = anchorY[second.ordinal]
                     val mx = cx + (sx - cx) * trailProgress
                     val my = cy + (sy - cy) * trailProgress
                     canvas.drawLine(cx, cy, mx, my, activePaint)
                 }
-            }
-        }
-
-        private fun anchorFor(dir: SandwalkDirection, cx: Float, cy: Float): Pair<Float, Float> {
-            return when (dir) {
-                SandwalkDirection.UP -> cx to context.dp(92).toFloat()
-                SandwalkDirection.DOWN -> cx to (height - context.dp(92).toFloat())
-                SandwalkDirection.LEFT -> context.dp(220).toFloat() to cy
-                SandwalkDirection.RIGHT -> (width - context.dp(220).toFloat()) to cy
             }
         }
     }

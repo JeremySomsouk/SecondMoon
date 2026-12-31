@@ -13,7 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-class DockController(
+internal class DockController(
     private val context: Context,
     private val onOpenLibrary: () -> Unit,
     private val onLaunchApp: (TvApp) -> Unit,
@@ -73,11 +73,17 @@ class DockController(
     private var preMoveLayout: LayoutState? = null
     private var draftLayout: LayoutState? = null
     private var suppressNextClick = false
+    private val allAppsFocusRing = GradientDrawable().apply {
+        cornerRadius = context.dp(11).toFloat()
+        setStroke(context.dp(glassStyle.focusIntensity.strokeDp), glassStyle.accent.focusStroke)
+    }
 
     init {
+        frostView.visibility = View.GONE
+        trayOverlay.visibility = View.GONE
         trayView.addView(frostView)
         trayView.addView(trayOverlay)
-        trayView.addView(scrollView, FrameLayout.LayoutParams(-1, -2))
+        trayView.addView(scrollView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     }
 
     fun isMoving(): Boolean = movingAppId != null
@@ -86,6 +92,9 @@ class DockController(
 
     fun setFrostBitmap(bitmap: android.graphics.Bitmap?) {
         frostView.setImageBitmap(bitmap)
+        val hasFrost = bitmap != null
+        frostView.visibility = if (hasFrost) View.VISIBLE else View.GONE
+        trayOverlay.visibility = if (hasFrost) View.VISIBLE else View.GONE
     }
 
     fun setMotion(enabled: Boolean) {
@@ -96,9 +105,19 @@ class DockController(
         glassStyle = style
         trayView.background = context.glass(23, focused = false, style = style)
         trayOverlay.background = context.glass(23, focused = false, style = style)
+        allAppsFocusRing.setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
         titleView.visibility = if (style.showLabels || movingAppId != null) View.VISIBLE else View.INVISIBLE
-        if (fullCatalog.isNotEmpty()) {
-            render(fullCatalog, lastLayout, requestFocus = strip.hasFocus())
+        for ((id, view) in tileViews) {
+            if (view is AppTile) {
+                view.applyStyle(style)
+            } else if (id == ALL_APPS_ID) {
+                view.background = context.glass(11, focused = false, style = style)
+                if (view.isFocused) {
+                    view.foreground = allAppsFocusRing
+                    view.scaleX = style.focusIntensity.scale
+                    view.scaleY = style.focusIntensity.scale
+                }
+            }
         }
     }
 
@@ -139,6 +158,7 @@ class DockController(
         val tileHeight = context.dp(86)
 
         val allAppsTile = buildAllAppsTile()
+        if (movingAppId != null) allAppsTile.alpha = 0.55f
         strip.addView(allAppsTile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
             setMargins(context.dp(6), 0, context.dp(6), 0)
         })
@@ -146,6 +166,7 @@ class DockController(
 
         for ((index, app) in dockApps.withIndex()) {
             val tile = buildAppTile(app, index, dockApps.size)
+            if (movingAppId != null && movingAppId != app.id) tile.alpha = 0.55f
             strip.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
                 setMargins(context.dp(6), 0, context.dp(6), 0)
             })
@@ -172,7 +193,23 @@ class DockController(
             ?: tileViews.getOrNull(1)?.second
             ?: tileViews.firstOrNull()?.second
             ?: return false
-        return target.requestFocus()
+        val focused = target.requestFocus()
+        scrollToTile(target)
+        return focused
+    }
+
+    private fun scrollToTile(tile: View) {
+        scrollView.post {
+            val viewport = scrollView.width
+            if (viewport <= 0 || strip.width <= viewport) return@post
+            val targetX = (tile.left + tile.width / 2 - viewport / 2)
+                .coerceIn(0, (strip.width - viewport).coerceAtLeast(0))
+            if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                scrollView.smoothScrollTo(targetX, 0)
+            } else {
+                scrollView.scrollTo(targetX, 0)
+            }
+        }
     }
 
     fun startMove(appId: String) {
@@ -264,11 +301,8 @@ class DockController(
             }
             label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(label, FrameLayout.LayoutParams(-1, -1))
-            setOnFocusChangeListener { _, focused ->
-                foreground = if (focused) GradientDrawable().apply {
-                    cornerRadius = context.dp(11).toFloat()
-                    setStroke(context.dp(glassStyle.focusIntensity.strokeDp), glassStyle.accent.focusStroke)
-                } else null
+            setOnFocusChangeListener { v, focused ->
+                foreground = if (focused) allAppsFocusRing else null
                 val scale = if (focused) glassStyle.focusIntensity.scale else 1f
                 animate().cancel()
                 if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -281,6 +315,7 @@ class DockController(
                     selectedId = ALL_APPS_ID
                     onSelectionChanged(ALL_APPS_ID)
                     updateCaptionFor(ALL_APPS_ID, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
+                    scrollToTile(v)
                 }
             }
             setOnClickListener {
@@ -324,12 +359,13 @@ class DockController(
     private fun buildAppTile(app: TvApp, index: Int, totalApps: Int): View {
         val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
         return AppTile(context, app, glassStyle, accessibilityLabel = a11yLabel).apply {
-            setOnFocusChangeListener { _, focused ->
+            setOnFocusChangeListener { v, focused ->
                 highlight(focused, motion)
                 if (focused) {
                     selectedId = app.id
                     onSelectionChanged(app.id)
                     updateCaptionFor(app.id, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
+                    scrollToTile(v)
                 }
             }
             setOnKeyListener { _, keyCode, event ->

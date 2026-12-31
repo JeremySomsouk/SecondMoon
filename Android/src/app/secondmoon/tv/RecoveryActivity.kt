@@ -6,14 +6,18 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 
 /**
  * Minimal, dependency-free recovery screen triggered after repeated failed starts.
@@ -23,9 +27,22 @@ import android.widget.Toast
 class RecoveryActivity : Activity() {
     private val recoveryStore by lazy { RecoveryStore(applicationContext) }
     private val homeRoleHelper by lazy { HomeRoleHelper(applicationContext) }
+    private var backCallback: OnBackInvokedCallback? = null
+    private var activeDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val callback = OnBackInvokedCallback {
+                if (!homeRoleHelper.isDefaultHome()) finish()
+            }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                callback,
+            )
+            backCallback = callback
+        }
 
         val state = recoveryStore.load()
         val reasonText = state.lastFailureReason?.takeIf { it.isNotBlank() }
@@ -37,6 +54,8 @@ class RecoveryActivity : Activity() {
             setPadding(dp(56), dp(26), dp(56), dp(20))
         }
 
+        val contentWidth = minOf(dp(720), resources.displayMetrics.widthPixels - dp(112)).coerceAtLeast(dp(320))
+
         val badge = TextView(this).apply {
             text = getString(R.string.recovery_badge)
             textSize = 13f
@@ -45,7 +64,7 @@ class RecoveryActivity : Activity() {
             setTextColor(Color.rgb(255, 198, 125))
             gravity = Gravity.START
         }
-        root.addView(badge, LinearLayout.LayoutParams(dp(720), -2))
+        root.addView(badge, LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val title = TextView(this).apply {
             text = getString(R.string.recovery_title)
@@ -54,7 +73,7 @@ class RecoveryActivity : Activity() {
             setTextColor(Color.WHITE)
             setPadding(0, dp(4), 0, dp(6))
         }
-        root.addView(title, LinearLayout.LayoutParams(dp(720), -2))
+        root.addView(title, LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val description = if (reasonText != null) {
             getString(R.string.recovery_description_with_reason, reasonText)
@@ -67,7 +86,7 @@ class RecoveryActivity : Activity() {
             setTextColor(Color.rgb(218, 218, 224))
             setPadding(0, 0, 0, dp(14))
         }
-        root.addView(subtitle, LinearLayout.LayoutParams(dp(720), -2))
+        root.addView(subtitle, LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -75,24 +94,30 @@ class RecoveryActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
-            addView(listContainer, LinearLayout.LayoutParams(-1, -2))
+            addView(
+                listContainer,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
         }
-        root.addView(scroll, LinearLayout.LayoutParams(dp(720), 0, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(contentWidth, 0, 1f))
 
         val actions = listOf(
-            getString(R.string.recovery_action_restart) to { restartMain() },
+            getString(R.string.recovery_action_restart) to { restartMain(clearFirst = true) },
             getString(R.string.recovery_action_rollback) to { performRollback() },
             getString(R.string.recovery_action_reset_appearance) to { performAppearanceReset() },
             getString(R.string.recovery_action_choose_home) to { openOriginalHomeSelection() },
-            getString(R.string.recovery_action_android_settings) to { openSystemSettings() }
+            getString(R.string.recovery_action_android_settings) to { openSystemSettings() },
         )
 
         var firstButton: View? = null
         actions.forEachIndexed { index, (label, onClick) ->
             val row = buildActionRow(label, listContainer, index, actions.size, onClick)
-            listContainer.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(8)
-            })
+            listContainer.addView(
+                row,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(8)
+                },
+            )
             if (index == 0) firstButton = row
         }
 
@@ -106,15 +131,24 @@ class RecoveryActivity : Activity() {
             setTextColor(Color.rgb(168, 168, 178))
             setPadding(0, dp(12), 0, 0)
         }
-        root.addView(footer, LinearLayout.LayoutParams(dp(720), -2))
+        root.addView(footer, LinearLayout.LayoutParams(contentWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         setContentView(root)
         firstButton?.requestFocus()
     }
 
+    override fun onDestroy() {
+        activeDialog?.dismiss()
+        activeDialog = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            backCallback = null
+        }
+        super.onDestroy()
+    }
+
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
-        // Avoid stranding the user if Second Moon is currently serving as default Home.
         if (homeRoleHelper.isDefaultHome()) return
         super.onBackPressed()
     }
@@ -127,7 +161,7 @@ class RecoveryActivity : Activity() {
             plan = plan,
             layoutStore = LayoutStore(applicationContext),
             appearanceStore = AppearanceStore(applicationContext),
-            startupStore = StartupStore(applicationContext)
+            startupStore = StartupStore(applicationContext),
         )
         val layoutMsg = when {
             plan.preservedCurrentLayout -> getString(R.string.recovery_rollback_layout_preserved)
@@ -140,40 +174,31 @@ class RecoveryActivity : Activity() {
             getString(R.string.recovery_rollback_reset_with_layout, layoutMsg)
         }
         Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
-        restartMain()
+        restartMain(clearFirst = false)
     }
 
     private fun performAppearanceReset() {
         recoveryStore.applyAppearanceReset(AppearanceStore(applicationContext))
-        Toast.makeText(
-            this,
-            R.string.recovery_appearance_reset_toast,
-            Toast.LENGTH_LONG
-        ).show()
-        restartMain()
+        Toast.makeText(this, R.string.recovery_appearance_reset_toast, Toast.LENGTH_LONG).show()
+        restartMain(clearFirst = false)
     }
 
     private fun openOriginalHomeSelection() {
         when (homeRoleHelper.launchRestoreOriginalHome(this)) {
             RestoreHomeAction.OpenHomeSettings -> {
-                Toast.makeText(
-                    this,
-                    R.string.recovery_select_original_home_toast,
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this, R.string.recovery_select_original_home_toast, Toast.LENGTH_LONG).show()
             }
             RestoreHomeAction.OpenSystemSettings -> {
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.home_restore_title)
-                    .setMessage(R.string.home_restore_message)
-                    .setPositiveButton(R.string.action_ok, null)
-                    .show()
+                Toast.makeText(this, R.string.home_restore_message, Toast.LENGTH_LONG).show()
             }
             RestoreHomeAction.ShowManualGuidance -> {
-                AlertDialog.Builder(this)
+                if (isFinishing || isDestroyed) return
+                activeDialog?.dismiss()
+                activeDialog = AlertDialog.Builder(this)
                     .setTitle(R.string.home_settings_unavailable_title)
                     .setMessage(R.string.home_settings_unavailable_message)
                     .setPositiveButton(R.string.action_ok, null)
+                    .setOnDismissListener { activeDialog = null }
                     .show()
             }
         }
@@ -185,8 +210,8 @@ class RecoveryActivity : Activity() {
         }
     }
 
-    private fun restartMain() {
-        recoveryStore.clearRecovery()
+    private fun restartMain(clearFirst: Boolean) {
+        if (clearFirst) recoveryStore.clearRecovery()
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
@@ -199,8 +224,18 @@ class RecoveryActivity : Activity() {
         parent: LinearLayout,
         index: Int,
         total: Int,
-        onClick: () -> Unit
+        onClick: () -> Unit,
     ): TextView {
+        val unfocusedBg = GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setColor(Color.rgb(34, 34, 40))
+            setStroke(dp(1), Color.rgb(72, 72, 82))
+        }
+        val focusedBg = GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setColor(Color.rgb(255, 224, 180))
+            setStroke(dp(3), Color.WHITE)
+        }
         return TextView(this).apply {
             text = label
             textSize = 16f
@@ -209,13 +244,19 @@ class RecoveryActivity : Activity() {
             isClickable = true
             setPadding(dp(18), dp(11), dp(18), dp(11))
             contentDescription = label
-            applyRowStyle(this, focused = false)
-            setOnFocusChangeListener { _, focused -> applyRowStyle(this, focused) }
+            background = unfocusedBg
+            setTextColor(Color.WHITE)
+            setOnFocusChangeListener { _, focused ->
+                background = if (focused) focusedBg else unfocusedBg
+                setTextColor(if (focused) Color.rgb(28, 18, 8) else Color.WHITE)
+            }
             setOnClickListener { onClick() }
             setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                         if (event.repeatCount > 0) true else {
                             onClick()
                             true
@@ -234,20 +275,6 @@ class RecoveryActivity : Activity() {
                 }
             }
         }
-    }
-
-    private fun applyRowStyle(view: TextView, focused: Boolean) {
-        view.background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
-            if (focused) {
-                setColor(Color.rgb(255, 224, 180))
-                setStroke(dp(3), Color.WHITE)
-            } else {
-                setColor(Color.rgb(34, 34, 40))
-                setStroke(dp(1), Color.rgb(72, 72, 82))
-            }
-        }
-        view.setTextColor(if (focused) Color.rgb(28, 18, 8) else Color.WHITE)
     }
 
     private fun dp(value: Int): Int =

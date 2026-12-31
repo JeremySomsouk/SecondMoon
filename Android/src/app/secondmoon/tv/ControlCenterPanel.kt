@@ -20,7 +20,7 @@ import android.widget.Toast
  * Keeps the dock visible behind a subtle scrim, observes network state only while open,
  * and supports child pickers for TV inputs and startup destination.
  */
-class ControlCenterPanel(
+internal class ControlCenterPanel(
     private val activity: Activity,
     private val capabilities: DeviceCapabilities,
     private val updateLabelProvider: () -> String?,
@@ -73,9 +73,18 @@ class ControlCenterPanel(
         addView(rowsContainer, LinearLayout.LayoutParams(-1, -2))
     }
 
+    private data class RowViews(
+        val container: LinearLayout,
+        val titleText: TextView,
+        val valueText: TextView,
+        val unfocusedBg: GradientDrawable,
+        val focusedBg: GradientDrawable,
+    )
+
     private var glassStyle = GlassStyle()
     private var cachedRows = emptyList<ControlRow>()
-    private var rowViews = mutableListOf<Pair<ControlActionId, View>>()
+    private var rowViews = mutableListOf<Pair<ControlActionId, RowViews>>()
+    private var childRowViews = mutableListOf<View>()
     private var focusedActionId: ControlActionId? = null
     private var focusedIndex = 0
     private var childMode = ChildMode.NONE
@@ -133,12 +142,8 @@ class ControlCenterPanel(
         active = true
         childMode = ChildMode.NONE
         rootView.visibility = View.VISIBLE
-        if (cachedRows.isEmpty()) {
-            refreshRows(preserveFocus = false)
-        } else {
-            renderCurrentMode(preserveFocus = false)
-            refreshRows(preserveFocus = true)
-        }
+        // Single refresh avoids tearing down and rebuilding rows twice on open.
+        refreshRows(preserveFocus = false)
         startObserver()
     }
 
@@ -203,14 +208,11 @@ class ControlCenterPanel(
         }
         if (updated == cachedRows) return
         cachedRows = updated
-        val networkView = rowViews.firstOrNull { it.first == ControlActionId.NETWORK }?.second ?: return
-        val valueText = networkView.findViewWithTag<TextView>("row_value")
+        val networkRowViews = rowViews.firstOrNull { it.first == ControlActionId.NETWORK }?.second ?: return
         val row = updated.firstOrNull { it.id == ControlActionId.NETWORK } ?: return
-        if (valueText != null) {
-            valueText.text = row.value.orEmpty()
-            valueText.visibility = if (row.value.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
-        networkView.contentDescription = activity.rowAccessibilityLabel(row)
+        networkRowViews.valueText.text = row.value.orEmpty()
+        networkRowViews.valueText.visibility = if (row.value.isNullOrBlank()) View.GONE else View.VISIBLE
+        networkRowViews.container.contentDescription = activity.rowAccessibilityLabel(row)
     }
 
     private fun refreshRows(preserveFocus: Boolean) {
@@ -245,6 +247,7 @@ class ControlCenterPanel(
         titleView.text = activity.getString(R.string.cc_title)
         rowsContainer.removeAllViews()
         rowViews.clear()
+        childRowViews.clear()
 
         val visible = ControlCenterLogic.visibleRows(cachedRows)
         val deviceRows = visible.filter { it.id.section == ControlSection.DEVICE }
@@ -253,9 +256,9 @@ class ControlCenterPanel(
         val flatList = deviceRows + launcherRows
         var index = 0
         for (row in deviceRows) {
-            val view = buildRowView(row, index, flatList.size)
-            rowsContainer.addView(view, rowLayoutParams())
-            rowViews.add(row.id to view)
+            val rv = buildRowView(row, index, flatList.size)
+            rowsContainer.addView(rv.container, rowLayoutParams())
+            rowViews.add(row.id to rv)
             index++
         }
         if (deviceRows.isNotEmpty() && launcherRows.isNotEmpty()) {
@@ -266,23 +269,24 @@ class ControlCenterPanel(
             })
         }
         for (row in launcherRows) {
-            val view = buildRowView(row, index, flatList.size)
-            rowsContainer.addView(view, rowLayoutParams())
-            rowViews.add(row.id to view)
+            val rv = buildRowView(row, index, flatList.size)
+            rowsContainer.addView(rv.container, rowLayoutParams())
+            rowViews.add(row.id to rv)
             index++
         }
 
-        val target = focusedActionId?.let { id -> rowViews.firstOrNull { it.first == id }?.second }
-            ?: rowViews.firstOrNull()?.second
+        val target = focusedActionId?.let { id -> rowViews.firstOrNull { it.first == id }?.second?.container }
+            ?: rowViews.firstOrNull()?.second?.container
         if (target != null && (!preserveFocus || !rowsContainer.hasFocus() || target.isFocusable)) {
             target.requestFocus()
         }
     }
 
     private fun renderInputsChild() {
-        titleView.text = activity.getString(R.string.cc_inputs)
+        titleView.text = "‹ ${activity.getString(R.string.cc_inputs)}"
         rowsContainer.removeAllViews()
         rowViews.clear()
+        childRowViews.clear()
 
         val inputs = capabilities.listTvInputs()
         if (inputs.isEmpty()) {
@@ -291,12 +295,12 @@ class ControlCenterPanel(
             }
             rowsContainer.addView(empty)
             val backView = buildSimpleChildRow(activity.getString(R.string.action_back), null, 0, 1) { handleBack() }
+            childRowViews.add(backView)
             rowsContainer.addView(backView, rowLayoutParams())
             backView.requestFocus()
             return
         }
 
-        val views = mutableListOf<View>()
         inputs.forEachIndexed { idx, input ->
             val v = buildSimpleChildRow(input.label, null, idx, inputs.size) {
                 val ok = capabilities.launchTvInput(activity, input.inputId)
@@ -305,16 +309,17 @@ class ControlCenterPanel(
                     renderInputsChild()
                 }
             }
+            childRowViews.add(v)
             rowsContainer.addView(v, rowLayoutParams())
-            views.add(v)
         }
-        views.firstOrNull()?.requestFocus()
+        childRowViews.firstOrNull()?.requestFocus()
     }
 
     private fun renderStartupChild() {
-        titleView.text = activity.getString(R.string.cc_startup_destination)
+        titleView.text = "‹ ${activity.getString(R.string.cc_startup_destination)}"
         rowsContainer.removeAllViews()
         rowViews.clear()
+        childRowViews.clear()
 
         val current = startupPreferenceProvider()
         val layout = layoutProvider()
@@ -359,30 +364,29 @@ class ControlCenterPanel(
             )
         }
 
-        val views = mutableListOf<View>()
         var focusIdx = 0
         entries.forEachIndexed { idx, (label, value, action) ->
             if (value == selectedLabel) focusIdx = idx
             val v = buildSimpleChildRow(label, value, idx, entries.size, action)
+            childRowViews.add(v)
             rowsContainer.addView(v, rowLayoutParams())
-            views.add(v)
         }
-        views.getOrNull(focusIdx)?.requestFocus()
+        childRowViews.getOrNull(focusIdx)?.requestFocus()
     }
 
-    private fun buildRowView(row: ControlRow, index: Int, total: Int): View {
-        val container = createRowContainer(row.title, row.value, activity.rowAccessibilityLabel(row))
-        container.setOnFocusChangeListener { _, focused ->
-            styleRowContainer(container, focused)
+    private fun buildRowView(row: ControlRow, index: Int, total: Int): RowViews {
+        val rv = createRowViews(row.title, row.value, activity.rowAccessibilityLabel(row))
+        rv.container.setOnFocusChangeListener { _, focused ->
+            styleRowViews(rv, focused)
             if (focused) {
                 focusedActionId = row.id
                 focusedIndex = index
             }
         }
-        container.setOnClickListener {
+        rv.container.setOnClickListener {
             onRowActivated(row)
         }
-        container.setOnKeyListener { _, keyCode, event ->
+        rv.container.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
@@ -392,19 +396,19 @@ class ControlCenterPanel(
                     }
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> {
-                    if (index > 0) rowViews[index - 1].second.requestFocus()
+                    if (index > 0) rowViews[index - 1].second.container.requestFocus()
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (index < total - 1) rowViews[index + 1].second.requestFocus()
+                    if (index < total - 1) rowViews[index + 1].second.container.requestFocus()
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
                 else -> false
             }
         }
-        styleRowContainer(container, false)
-        return container
+        styleRowViews(rv, false)
+        return rv
     }
 
     private fun buildSimpleChildRow(
@@ -415,12 +419,12 @@ class ControlCenterPanel(
         onClick: () -> Unit
     ): View {
         val desc = if (!value.isNullOrBlank()) activity.getString(R.string.cc_row_accessibility, title, value) else title
-        val container = createRowContainer(title, value, desc)
-        container.setOnFocusChangeListener { _, focused ->
-            styleRowContainer(container, focused)
+        val rv = createRowViews(title, value, desc)
+        rv.container.setOnFocusChangeListener { _, focused ->
+            styleRowViews(rv, focused)
         }
-        container.setOnClickListener { onClick() }
-        container.setOnKeyListener { _, keyCode, event ->
+        rv.container.setOnClickListener { onClick() }
+        rv.container.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
@@ -430,19 +434,19 @@ class ControlCenterPanel(
                     }
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> {
-                    if (index > 0) rowsContainer.getChildAt(index - 1)?.requestFocus()
+                    if (index > 0) childRowViews.getOrNull(index - 1)?.requestFocus()
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (index < total - 1) rowsContainer.getChildAt(index + 1)?.requestFocus()
+                    if (index < total - 1) childRowViews.getOrNull(index + 1)?.requestFocus()
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
                 else -> false
             }
         }
-        styleRowContainer(container, false)
-        return container
+        styleRowViews(rv, false)
+        return rv.container
     }
 
     private fun onRowActivated(row: ControlRow) {
@@ -489,7 +493,7 @@ class ControlCenterPanel(
         }
     }
 
-    private fun createRowContainer(title: String, value: String?, accessibilityLabel: String): LinearLayout {
+    private fun createRowViews(title: String, value: String?, accessibilityLabel: String): RowViews {
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -499,14 +503,12 @@ class ControlCenterPanel(
             setPadding(activity.dp(14), activity.dp(11), activity.dp(14), activity.dp(11))
         }
         val titleText = activity.caption(title, 15f).apply {
-            tag = "row_title"
             setSingleLine(false)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val valueText = activity.caption(value.orEmpty(), 13f).apply {
-            tag = "row_value"
             maxWidth = activity.dp(150)
             setSingleLine()
             ellipsize = TextUtils.TruncateAt.END
@@ -517,28 +519,25 @@ class ControlCenterPanel(
         }
         container.addView(titleText, LinearLayout.LayoutParams(0, -2, 1f))
         container.addView(valueText, LinearLayout.LayoutParams(-2, -2))
-        return container
+        val corner = activity.dp(10).toFloat()
+        val unfocusedBg = GradientDrawable().apply {
+            cornerRadius = corner
+            setColor(0x22ffffff)
+        }
+        val focusedBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(glassStyle.accent.focusedTop, glassStyle.accent.focusedBottom)
+        ).apply {
+            cornerRadius = corner
+            setStroke(activity.dp(glassStyle.focusIntensity.strokeDp.coerceAtMost(3)), Color.WHITE)
+        }
+        return RowViews(container, titleText, valueText, unfocusedBg, focusedBg)
     }
 
-    private fun styleRowContainer(container: LinearLayout, focused: Boolean) {
-        val titleText = container.findViewWithTag<TextView>("row_title")
-        val valueText = container.findViewWithTag<TextView>("row_value")
-        container.background = if (focused) {
-            GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(glassStyle.accent.focusedTop, glassStyle.accent.focusedBottom)
-            ).apply {
-                cornerRadius = activity.dp(10).toFloat()
-                setStroke(activity.dp(glassStyle.focusIntensity.strokeDp.coerceAtMost(3)), Color.WHITE)
-            }
-        } else {
-            GradientDrawable().apply {
-                cornerRadius = activity.dp(10).toFloat()
-                setColor(0x22ffffff)
-            }
-        }
-        titleText?.setTextColor(if (focused) glassStyle.accent.focusedText else 0xffffefdc.toInt())
-        valueText?.setTextColor(if (focused) glassStyle.accent.focusedText else 0xccffe0c4.toInt())
+    private fun styleRowViews(rv: RowViews, focused: Boolean) {
+        rv.container.background = if (focused) rv.focusedBg else rv.unfocusedBg
+        rv.titleText.setTextColor(if (focused) glassStyle.accent.focusedText else 0xffffefdc.toInt())
+        rv.valueText.setTextColor(if (focused) glassStyle.accent.focusedText else 0xccffe0c4.toInt())
     }
 
     private fun rowLayoutParams() = LinearLayout.LayoutParams(-1, -2).apply {

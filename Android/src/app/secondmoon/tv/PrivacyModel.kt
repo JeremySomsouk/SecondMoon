@@ -18,11 +18,11 @@ enum class ProtectedAction {
     IMPORT_BACKUP
 }
 
-sealed class PinCheckResult {
-    data class Success(val state: PrivacyState) : PinCheckResult()
-    data class Invalid(val state: PrivacyState, val remainingAttempts: Int) : PinCheckResult()
-    data class LockedOut(val state: PrivacyState, val retryAfterMs: Long) : PinCheckResult()
-    object NoPinConfigured : PinCheckResult()
+sealed interface PinCheckResult {
+    data class Success(val state: PrivacyState) : PinCheckResult
+    data class Invalid(val state: PrivacyState, val remainingAttempts: Int) : PinCheckResult
+    data class LockedOut(val state: PrivacyState, val retryAfterMs: Long) : PinCheckResult
+    data object NoPinConfigured : PinCheckResult
 }
 
 data class PrivacyState(
@@ -54,7 +54,8 @@ data class PrivacyState(
 
     fun isSettingsRestricted(): Boolean = hasPin && settingsLocked
 
-    fun remainingLockoutMs(nowMs: Long): Long = (lockoutUntilMs - nowMs).coerceAtLeast(0L)
+    fun remainingLockoutMs(nowMs: Long): Long =
+        (lockoutUntilMs - nowMs).coerceIn(0L, MAX_LOCKOUT_MS)
 
     fun requiresPinFor(action: ProtectedAction, componentId: String? = null): Boolean {
         if (!hasPin) return false
