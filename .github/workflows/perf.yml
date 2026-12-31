@@ -1,0 +1,95 @@
+name: PR 19 isolated TV performance audit
+on:
+  push:
+    branches: ['codex/perf-19-c794f9c9']
+permissions:
+  contents: read
+env:
+  KOTLIN_VERSION: '2.2.20'
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the exact event commit
+        run: |
+          # This repository uses 64-character Git object IDs.
+          git init --object-format=sha256
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Cache Android SDK and TV emulator image
+        id: cache-android-tv
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-36
+            ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+            ${{ env.ANDROID_HOME }}/emulator
+            ${{ env.ANDROID_HOME }}/system-images/android-34/android-tv/x86
+          key: android-sdk-tv-${{ runner.os }}-p36-bt36.0.0-api34-x86
+      - name: Install Android SDK and TV emulator image
+        if: steps.cache-android-tv.outputs.cache-hit != 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-34;android-tv;x86"
+      - name: Cache Kotlin compiler
+        id: cache-kotlin
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kotlin/${{ env.KOTLIN_VERSION }}
+          key: kotlin-compiler-${{ runner.os }}-${{ env.KOTLIN_VERSION }}
+      - name: Install Kotlin compiler
+        if: steps.cache-kotlin.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.cache/kotlin/$KOTLIN_VERSION"
+          curl -fsSL --retry 3 "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip" -o "$RUNNER_TEMP/kotlin.zip"
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$HOME/.cache/kotlin/$KOTLIN_VERSION"
+      - name: Configure Kotlin compiler
+        run: echo "KOTLINC=$HOME/.cache/kotlin/$KOTLIN_VERSION/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+      - name: Boot disposable TV and exercise offline launch
+        run: |
+          sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --device tv_1080p -n testTV -k "system-images;android-34;android-tv;x86"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx testTV
+          "$ANDROID_HOME/emulator/emulator" -avd testTV -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/boot.log" 2>&1 &
+          export EMULATOR_PID=$!
+          trap 'adb emu kill || true' EXIT
+          git fetch --no-tags --depth=1 origin 1e43569af818e4dd69b9d90a145ee00d83785ba80c3006fb86243b99211b0256
+          mkdir baseline
+          git archive 1e43569af818e4dd69b9d90a145ee00d83785ba80c3006fb86243b99211b0256 Android scripts | tar -x -C baseline
+          for variant in base pr; do
+            folder=.
+            if [ "$variant" = base ]; then folder=baseline; fi
+            sed -i '/android.permission.INTERNET/d' "$folder/Android/AndroidManifest.xml"
+            bash "$folder/scripts/build-android.sh"
+            cp "$folder/dist/SecondMoon-dev.apk" "$variant.apk"
+          done
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do kill -0 "$EMULATOR_PID" || exit 1; sleep 2; done' || { tail -100 "$RUNNER_TEMP/boot.log"; exit 1; }
+          adb shell input keyevent KEYCODE_WAKEUP
+          mkdir results
+          cp base.apk pr.apk results/
+          ln -s "$PWD/.build" results/.build
+          cd results
+          set -o pipefail
+          python3 -u ../audit.py | tee audit.log
+      - name: Save emulator measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-perf-19
+          path: |
+            results/*.log
+            results/*.mem
+            results/*.gfx
+            results/*.xml
+          retention-days: 7
+          if-no-files-found: ignore
