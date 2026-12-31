@@ -39,6 +39,9 @@ class MainActivity : Activity() {
     private val layoutStore by lazy { LayoutStore(applicationContext) }
     private val privacyStore by lazy { PrivacyStore(applicationContext) }
     private val appearanceStore by lazy { AppearanceStore(applicationContext) }
+    private val startupStore by lazy { StartupStore(applicationContext) }
+    private val deviceCapabilities by lazy { DeviceCapabilities(applicationContext) }
+    private val startupCoordinator = StartupCoordinator()
     private val prefs by lazy { getSharedPreferences("scene", MODE_PRIVATE) }
     private val scene by lazy { DesertScene(this) }
     private val launcher by lazy {
@@ -47,20 +50,26 @@ class MainActivity : Activity() {
     private val updater by lazy {
         AppUpdater(this) { ready ->
             settings.text = if (ready) "Update available" else "Settings"
+            if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
         }
     }
-    private val settings by lazy { control("Settings") { showSettings() } }
+    private val settings by lazy { control("Settings") { openControlCenter() } }
 
     private lateinit var wallpaperView: ImageView
     private lateinit var dimmingView: View
     private lateinit var brandLabel: View
     private lateinit var clockView: TextClock
+    private lateinit var headerView: LinearLayout
     private lateinit var dock: DockController
     private lateinit var library: LibraryOverlay
+    private lateinit var controlCenter: ControlCenterPanel
 
     private var layout = LayoutState()
     private var privacy = PrivacyState()
     private var appearance = AppearanceState()
+    private var startupPreference = StartupPreference()
+    private var isColdEntry = true
+    private var returnToLibraryFromControlCenter = false
     private var apps = emptyList<TvApp>()
     private var generation = 0
     private var active = false
@@ -154,6 +163,9 @@ class MainActivity : Activity() {
         super.onCreate(state)
         layout = layoutStore.load()
         privacy = privacyStore.load()
+        startupPreference = startupStore.load()
+        isColdEntry = state == null
+        if (!isColdEntry) startupCoordinator.suppress()
         val legacyMotion = prefs.getBoolean("motion", true)
         appearance = appearanceStore.load(legacyMotionFallback = legacyMotion)
         if (!appearanceStore.exists()) {
@@ -212,9 +224,12 @@ class MainActivity : Activity() {
                     applyLayoutUpdate(layout.restoreAllHidden(), persist = true)
                 }
             },
-            onOpenSettings = { showSettings() },
+            onOpenSettings = {
+                returnToLibraryFromControlCenter = true
+                openControlCenter()
+            },
             onClose = {
-                scene.animateWind(active && appearance.motionEnabled)
+                scene.animateWind(active && appearance.motionEnabled && !controlCenter.isOpen())
                 dock.focusSelected()
             }
         )
@@ -222,6 +237,32 @@ class MainActivity : Activity() {
         library.setPrivacy(
             lockedIds = if (privacy.hasPin) privacy.lockedApps else emptySet(),
             isLayoutLocked = privacy.isLayoutEditBlocked()
+        )
+
+        controlCenter = ControlCenterPanel(
+            activity = this,
+            capabilities = deviceCapabilities,
+            updateLabelProvider = { updater.actionLabel },
+            startupPreferenceProvider = { startupPreference },
+            catalogProvider = { apps },
+            layoutProvider = { layout },
+            onStartupPreferenceChanged = { next ->
+                startupPreference = next
+                val snapshot = next
+                worker.execute { startupStore.save(snapshot) }
+            },
+            onOpenUpdates = { updater.checkForUpdates(manual = true) },
+            onOpenLauncherSettings = { showSettings() },
+            onRequirePin = { action, title, onAuthorized -> requirePin(action, title, onAuthorized) },
+            onClose = {
+                headerView.visibility = View.VISIBLE
+                scene.animateWind(active && appearance.motionEnabled && !library.isOpen())
+                if (returnToLibraryFromControlCenter && library.isOpen()) {
+                    returnToLibraryFromControlCenter = false
+                } else {
+                    dock.focusSelected()
+                }
+            }
         )
 
         val root = FrameLayout(this)
@@ -250,7 +291,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), 0, 0, 0)
             setShadowLayer(5f, 0f, 2f, Color.BLACK)
         }
-        val header = LinearLayout(this).apply {
+        headerView = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(brandLabel, LinearLayout.LayoutParams(0, -2, 1f))
             addView(settings, LinearLayout.LayoutParams(-2, dp(40)))
@@ -263,7 +304,7 @@ class MainActivity : Activity() {
                 false
             }
         }
-        root.addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+        root.addView(headerView, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(48), dp(28), dp(48), 0)
         })
 
@@ -281,6 +322,7 @@ class MainActivity : Activity() {
             }
         )
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(controlCenter.rootView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         applyAppearance(appearance, persist = false)
 
@@ -307,14 +349,16 @@ class MainActivity : Activity() {
             applyAppearance(rotated, persist = true)
         } else {
             scene.setSceneTheme(appearance.effectiveScene(currentHour()))
-            scene.animateWind(appearance.motionEnabled && !library.isOpen())
+            scene.animateWind(appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen())
         }
+        controlCenter.onResume()
     }
 
     override fun onPause() {
         active = false
         launcher.cancelPending()
         PinDialog.dismissActive()
+        controlCenter.onPause()
         scene.animateWind(false)
         super.onPause()
     }
@@ -377,16 +421,23 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun onBackPressed() {
+        if (controlCenter.handleBack()) return
         if (library.handleBack()) return
         if (dock.cancelMove()) return
         super.onBackPressed()
     }
 
     override fun onDestroy() {
+        controlCenter.onPause()
         unregisterReceiver(changes)
         generation++
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        startupCoordinator.suppress()
     }
 
     private fun refresh(invalidateAll: Boolean, targetPackage: String?) {
@@ -430,6 +481,7 @@ class MainActivity : Activity() {
                     library.open(apps, layout, folder)
                 } else {
                     library.update(apps, layout)
+                    evaluateStartupOnce(next)
                 }
             }
         }
@@ -521,6 +573,7 @@ class MainActivity : Activity() {
         dock.setGlassStyle(style)
         library.setMotion(next.motionEnabled)
         library.setGlassStyle(style)
+        controlCenter.setGlassStyle(style)
         val dimAlpha = (next.dimmingPercent.coerceIn(0, 70) * 255 / 100)
         dimmingView.setBackgroundColor(Color.argb(dimAlpha, 0, 0, 0))
 
@@ -528,7 +581,7 @@ class MainActivity : Activity() {
         clockView.visibility = if (next.showHeaderControls) View.VISIBLE else View.GONE
 
         scene.setSceneTheme(next.effectiveScene(currentHour()))
-        scene.animateWind(active && next.motionEnabled && !library.isOpen())
+        scene.animateWind(active && next.motionEnabled && !library.isOpen() && !controlCenter.isOpen())
 
         val wpPath = next.activeLocalWallpaperPath()
         if (wpPath == null) {
@@ -570,6 +623,36 @@ class MainActivity : Activity() {
                     dock.setFrostBitmap(blur)
                     scene.setLocalWallpaperMode(true)
                 }
+            }
+        }
+    }
+
+    private fun openControlCenter() {
+        scene.animateWind(false)
+        headerView.visibility = View.INVISIBLE
+        controlCenter.open()
+    }
+
+    private fun evaluateStartupOnce(loadedApps: List<TvApp>) {
+        if (startupCoordinator.isConsumed() || loadedApps.isEmpty()) return
+        val decision = startupCoordinator.evaluate(
+            preference = startupPreference,
+            isColdEntry = isColdEntry,
+            isInRecovery = false,
+            catalogIds = loadedApps.mapTo(mutableSetOf()) { it.id },
+            hiddenApps = layout.hiddenApps,
+            lockedApps = privacy.lockedApps,
+            hasPin = privacy.hasPin
+        )
+        when (decision) {
+            StartupDecision.StayOnDock -> Unit
+            StartupDecision.OpenAllApps -> {
+                scene.animateWind(false)
+                library.open(apps, layout)
+            }
+            is StartupDecision.LaunchApp -> {
+                val target = loadedApps.firstOrNull { it.id == decision.componentId } ?: return
+                launchApp(target)
             }
         }
     }
