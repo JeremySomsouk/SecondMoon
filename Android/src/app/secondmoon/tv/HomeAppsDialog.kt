@@ -116,7 +116,7 @@ internal fun Activity.showHomeAppsDialog(
     fun render() {
         heading.text = getString(R.string.home_apps_count, draft.order.size, LayoutState.MAX_DOCK_CAPACITY)
         preview.removeAllViews()
-        val rows = listOf(getString(R.string.dock_all_apps)) +
+        val rows = listOf(getString(R.string.action_preview), "▦    " + getString(R.string.dock_all_apps)) +
             draft.order.mapIndexed { index, id -> "${index + 1}    ${names.getValue(id)}" }
         for ((index, name) in rows.withIndex()) {
             val label = caption(name, 14f).apply {

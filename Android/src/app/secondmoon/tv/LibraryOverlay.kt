@@ -41,7 +41,7 @@ internal class LibraryOverlay(
         visibility = View.GONE
         isClickable = true
         isFocusable = false
-        setBackgroundColor(0xe6140c08.toInt())
+        setBackgroundColor(0xc4140c08.toInt())
     }
 
     private val titleView = context.caption(context.getString(R.string.library_title), 20f).apply {
@@ -50,6 +50,7 @@ internal class LibraryOverlay(
     }
 
     private val hintView = context.caption("", 13f).apply {
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         setTextColor(0xd0ffe4c4.toInt())
     }
 
@@ -232,7 +233,7 @@ internal class LibraryOverlay(
         activeFolderId = initialFolderId?.takeIf { id -> layout.folders.any { it.id == id } }
         activeFilter = if (entry == LibraryEntry.RECENT) LibraryFilter.RECENTLY_LAUNCHED else LibraryFilter.ALL
         selectedId = if (entry == LibraryEntry.ALL) lastAllSelection else null
-        lastFilterFocusIndex = 0
+        lastFilterFocusIndex = if (entry == LibraryEntry.RECENT) 1 else 0
         rootView.visibility = View.VISIBLE
         if (entry == LibraryEntry.SEARCH) {
             focusSearch()
@@ -379,10 +380,14 @@ internal class LibraryOverlay(
                 minHeight = context.dp(36)
                 setPadding(context.dp(14), context.dp(6), context.dp(14), context.dp(6))
                 background = unfocusedBg
-                setTextColor(if (selected) glassStyle.accent.focusedText else 0xffffefdc.toInt())
+                setTextColor(if (selected) glassStyle.accent.underline else 0xffffefdc.toInt())
                 setOnFocusChangeListener { _, focused ->
                     background = if (focused) focusedBg else unfocusedBg
-                    setTextColor(if (focused || selected) glassStyle.accent.focusedText else 0xffffefdc.toInt())
+                    setTextColor(when {
+                        focused -> glassStyle.accent.focusedText
+                        selected -> glassStyle.accent.underline
+                        else -> 0xffffefdc.toInt()
+                    })
                     if (focused) {
                         lastFilterFocusIndex = chipIndex
                     }
@@ -426,9 +431,6 @@ internal class LibraryOverlay(
 
         fun filterChip(filter: LibraryFilter) {
             val selected = activeFolderId == null && activeFilter == filter
-            if (selected && entry == LibraryEntry.RECENT && !searchOpen) {
-                lastFilterFocusIndex = filterControls.size
-            }
             addChip(context.label(filter), selected) { showCategory(filter) }
         }
 
@@ -545,7 +547,9 @@ internal class LibraryOverlay(
         }
         for ((index, app) in filtered.withIndex()) {
             val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
-            val tile = AppTile(context, app, glassStyle, accessibilityLabel = a11yLabel).apply {
+            val tile = AppTile(
+                context, app, glassStyle, accessibilityLabel = a11yLabel, labelIcon = glassStyle.showLabels
+            ).apply {
                 if (movingAppId != null && movingAppId != app.id) alpha = 0.55f
                 setOnFocusChangeListener { _, focused ->
                     highlight(focused, motion)
@@ -813,8 +817,8 @@ internal class LibraryOverlay(
                 setStroke(context.dp(2), Color.WHITE)
             }
             selected -> {
-                setColor(glassStyle.accent.focusedBottom)
-                setStroke(1, 0xffffffff.toInt())
+                setColor(0x44372219)
+                setStroke(context.dp(1), glassStyle.accent.underline)
             }
             else -> {
                 setColor(0x55372219)

@@ -116,6 +116,7 @@ internal class AppTile(
     app: TvApp,
     private var style: GlassStyle = GlassStyle(),
     accessibilityLabel: String = app.name,
+    labelIcon: Boolean = false,
 ) : FrameLayout(context) {
     private var selectedVisual = false
     private val underlineDrawable = GradientDrawable().apply {
@@ -137,11 +138,13 @@ internal class AppTile(
         contentDescription = accessibilityLabel
         clipToOutline = true
         background = context.glass(11, focused = false, style = style)
+        val showName = labelIcon && app.image != null && !app.banner
         val content = if (app.image != null) {
             ImageView(context).apply {
                 setImageBitmap(app.image)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                if (!app.banner) setPadding(0, context.dp(12), 0, context.dp(12))
+                if (showName) setPadding(0, context.dp(7), 0, context.dp(3))
+                else if (!app.banner) setPadding(0, context.dp(12), 0, context.dp(12))
             }
         } else {
             context.caption(app.name, 14f).apply {
@@ -152,7 +155,15 @@ internal class AppTile(
             }
         }
         content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val name = if (showName) context.caption(app.name, 13f).apply {
+            gravity = Gravity.CENTER
+            setPadding(context.dp(8), 0, context.dp(8), context.dp(7))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        } else null
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            if (name != null) bottomMargin = name.lineHeight + name.paddingBottom
+        })
+        if (name != null) addView(name, LayoutParams(-1, -2, Gravity.BOTTOM))
         underlineView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(
             underlineView,

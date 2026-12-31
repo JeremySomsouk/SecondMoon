@@ -18,7 +18,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -105,6 +104,7 @@ class MainActivity : Activity() {
     private lateinit var dimmingView: View
     private lateinit var clockGroup: View
     private lateinit var toolbar: LinearLayout
+    private lateinit var homeLayer: FrameLayout
     private lateinit var headerView: LinearLayout
     private lateinit var dock: DockController
     private lateinit var library: LibraryOverlay
@@ -300,7 +300,7 @@ class MainActivity : Activity() {
                 openControlCenter()
             },
             onClose = {
-                updateBackgroundFocusability()
+                updateHomeVisibility()
                 idleController.setObscured(controlCenter.isOpen() || sandwalk.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !controlCenter.isOpen() && !sandwalk.isOpen() && idleController.canRenderScene())
                 dock.focusSelected()
@@ -330,8 +330,7 @@ class MainActivity : Activity() {
             onOpenLauncherSettings = { showSettings() },
             onRequirePin = { action, title, onAuthorized -> requirePin(action, title, onAuthorized) },
             onClose = {
-                headerView.visibility = View.VISIBLE
-                updateBackgroundFocusability()
+                updateHomeVisibility()
                 idleController.setObscured(library.isOpen() || sandwalk.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && !sandwalk.isOpen() && idleController.canRenderScene())
                 if (returnToLibraryFromControlCenter && library.isOpen()) {
@@ -359,7 +358,7 @@ class MainActivity : Activity() {
                 }
             },
             onClose = {
-                updateBackgroundFocusability()
+                updateHomeVisibility()
                 idleController.setObscured(library.isOpen() || controlCenter.isOpen())
                 scene.animateWind(active && appearance.motionEnabled && !library.isOpen() && !controlCenter.isOpen() && idleController.canRenderScene())
                 dockIdBeforeSandwalk?.let { dock.setSelectedId(it) }
@@ -426,33 +425,47 @@ class MainActivity : Activity() {
             addView(clockGroup, LinearLayout.LayoutParams(0, -2, 1f))
             addView(toolbar)
         }
-        val returnToDock = View.OnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                dock.focusSelected()
-            } else {
-                false
+        // Spatial focus search can otherwise jump diagonally from the end of the bar into the dock.
+        headerActions.forEachIndexed { index, button ->
+            button.setOnKeyListener { _, key, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val right = if (button.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+                when (key) {
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        dock.focusSelected()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP -> true
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        val delta = if (key == KeyEvent.KEYCODE_DPAD_RIGHT) right else -right
+                        headerActions.getOrNull(index + delta)?.requestFocus()
+                        true
+                    }
+                    else -> false
+                }
             }
         }
-        headerActions.forEach { it.setOnKeyListener(returnToDock) }
-        root.addView(headerView, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+        homeLayer = FrameLayout(this)
+        root.addView(homeLayer, FrameLayout.LayoutParams(-1, -1))
+        homeLayer.addView(headerView, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(48), dp(28), dp(48), 0)
         })
 
         val width = resources.displayMetrics.widthPixels - dp(96)
-        root.addView(
+        homeLayer.addView(
             dock.trayView,
             FrameLayout.LayoutParams(width, dp(174), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = dp(64)
             }
         )
         dock.titleView.minimumHeight = dp(38)
-        root.addView(
+        homeLayer.addView(
             dock.titleView,
             FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
                 bottomMargin = dp(49)
             }
         )
-        root.addView(dock.hintView, FrameLayout.LayoutParams(width, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+        homeLayer.addView(dock.hintView, FrameLayout.LayoutParams(width, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(21)
         })
         root.addView(library.rootView, FrameLayout.LayoutParams(-1, -1))
@@ -531,7 +544,7 @@ class MainActivity : Activity() {
                 dockIdBeforeSandwalk = null
                 sandwalk.discardAndClose()
                 restoreId?.let { dock.setSelectedId(it) }
-                updateBackgroundFocusability()
+                updateHomeVisibility()
             }
             launcher.cancelPending()
             PinDialog.dismissActive()
@@ -711,7 +724,7 @@ class MainActivity : Activity() {
         startupCoordinator.suppress()
         if (::sandwalk.isInitialized) {
             sandwalk.discardAndClose()
-            updateBackgroundFocusability()
+            updateHomeVisibility()
         }
         if (!receiverRegistered || exitedToRecovery) return
         if (homeRoleHelper.isHomeIntent(intent)) {
@@ -933,23 +946,13 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun updateBackgroundFocusability() {
+    private fun updateHomeVisibility() {
         val overlayOpen = (::library.isInitialized && library.isOpen()) ||
             (::controlCenter.isInitialized && controlCenter.isOpen()) ||
             (::sandwalk.isInitialized && sandwalk.isOpen())
-        val mode = if (overlayOpen) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
-        val a11yMode = if (overlayOpen) {
-            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        } else {
-            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        }
-        if (::headerView.isInitialized) {
-            headerView.descendantFocusability = mode
-            headerView.importantForAccessibility = a11yMode
-        }
-        if (::dock.isInitialized) {
-            dock.trayView.descendantFocusability = mode
-            dock.trayView.importantForAccessibility = a11yMode
+        // Keep the landscape, but remove Home from sight and focus while a panel is open.
+        if (::homeLayer.isInitialized) {
+            homeLayer.visibility = if (overlayOpen) View.INVISIBLE else View.VISIBLE
         }
         if (::idleController.isInitialized) {
             idleController.setObscured(overlayOpen)
@@ -960,16 +963,15 @@ class MainActivity : Activity() {
         idleController.setObscured(true)
         scene.animateWind(false)
         library.open(apps, layout, folder, entry)
-        updateBackgroundFocusability()
+        updateHomeVisibility()
     }
 
     private fun openControlCenter() {
         dockIdBeforeControlCenter = dock.getSelectedId()
         idleController.setObscured(true)
         scene.animateWind(false)
-        headerView.visibility = View.INVISIBLE
         controlCenter.open()
-        updateBackgroundFocusability()
+        updateHomeVisibility()
     }
 
     private fun evaluateStartupOnce(loadedApps: List<TvApp>) {
@@ -1500,7 +1502,7 @@ class MainActivity : Activity() {
         dockIdBeforeSandwalk = dock.getSelectedId()
         idleController.setObscured(true)
         scene.animateWind(false)
-        updateBackgroundFocusability()
+        updateHomeVisibility()
         return true
     }
 
@@ -1520,7 +1522,7 @@ class MainActivity : Activity() {
                 dockIdBeforeSandwalk = null
                 sandwalk.discardAndClose()
                 restoreId?.let { dock.setSelectedId(it) }
-                updateBackgroundFocusability()
+                updateHomeVisibility()
                 dock.focusSelected()
                 applyLayoutUpdate(layout.recordLaunch(launched.id, System.currentTimeMillis()), persist = true)
             },
@@ -1611,7 +1613,7 @@ class MainActivity : Activity() {
         dockIdBeforeSandwalk = restoreId
         idleController.setObscured(true)
         scene.animateWind(false)
-        if (sandwalk.open(practice = true, suggested = suggested)) updateBackgroundFocusability()
+        if (sandwalk.open(practice = true, suggested = suggested)) updateHomeVisibility()
     }
 
     private fun chooseShortcutApp() {

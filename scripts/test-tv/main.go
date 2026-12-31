@@ -379,6 +379,28 @@ func runSmoke() error {
 	if err := capture("recent"); err != nil {
 		return err
 	}
+	// App actions must work with a plain D-pad, without a long press or Menu key.
+	for _, key := range []string{"DPAD_UP", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER"} {
+		if err := press(key); err != nil {
+			return err
+		}
+	}
+	if err := waitForUI("Select an app for options"); err != nil {
+		return err
+	}
+	if err := press("DPAD_CENTER"); err != nil {
+		return err
+	}
+	if err := waitForUI("Unpin from dock"); err != nil {
+		return err
+	}
+	if err := press("BACK"); err != nil {
+		return err
+	}
+	if err := waitFor(focused, "000 Test 2"); err != nil {
+		return err
+	}
+	fmt.Println("D-pad app actions passed")
 	for _, step := range []struct{ key, focus string }{
 		{"DPAD_RIGHT", "000 Test 1"},
 		{"BACK", "000 Test 2"},

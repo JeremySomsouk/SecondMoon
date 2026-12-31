@@ -90,6 +90,7 @@ internal class OrbitDock(context: Context) : FrameLayout(context) {
             val distance = abs(offset)
             val x = width * when {
                 distance > 2f -> if (offset > 0) .64f else -.64f
+                childCount < Orbit.WINDOW -> offset * .224f
                 distance > 1f -> offset * .205f
                 else -> offset * .216f
             }
