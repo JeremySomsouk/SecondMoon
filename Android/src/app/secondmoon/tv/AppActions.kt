@@ -24,6 +24,7 @@ interface AppActionCallbacks {
     fun onRefreshCatalog()
     fun onToggleAppLock(app: TvApp)
     fun onRequirePin(action: ProtectedAction, title: String, onAuthorized: () -> Unit)
+    fun onAssignSandwalk(app: TvApp) {}
 }
 
 object AppActions {
@@ -87,6 +88,10 @@ object AppActions {
                     callbacks.onClearArtwork(app)
                 })
             }
+
+            options.add("Assign Sandwalk" to {
+                callbacks.onAssignSandwalk(app)
+            })
 
             options.add("Hide app" to {
                 callbacks.onRequirePin(ProtectedAction.MANAGE_HIDDEN_APPS, "Hide $displayName") {
