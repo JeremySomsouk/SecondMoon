@@ -66,7 +66,7 @@
     <string name="library_back_to_all">Terug naar Alle</string>
     <string name="library_refresh_apps">Apps vernieuwen</string>
     <string name="library_restore_hidden">Verborgen apps herstellen</string>
-    <string name="library_hint_default">Houd OK ingedrukt voor acties · Terug om te sluiten</string>
+    <string name="library_hint_default">↑ Filters en acties · Houd OK vast voor opties</string>
     <string name="library_hint_moving">Pijltjes om te verplaatsen · OK om op te slaan · Terug om te annuleren</string>
     <string name="library_moving_title">%1$s verplaatsen</string>
     <string name="library_layout_locked_toast">Indeling vergrendeld. Ontgrendel via Instellingen → Privacy.</string>
@@ -498,8 +498,8 @@
     <string name="home_apps_count">Startscherm   ·   %1$d van %2$d</string>
     <string name="home_apps_help">Met OK voeg je apps toe of verwijder je ze. Kies ze in volgorde. Rechts om op te slaan, Terug om te annuleren.</string>
     <string name="home_apps_full">Verwijder eerst een app.</string>
-    <string name="home_hint">↑  Apps en instellingen     ·     Houd OK vast voor opties     ·     ↓  Sandwalk</string>
-    <string name="home_hint_setup">↑  Apps en instellingen     ·     ↓  Sandwalk instellen</string>
+    <string name="home_hint">↑ Zoeken, recente apps en instellingen     ·     Houd OK vast voor opties     ·     ↓ Sandwalk</string>
+    <string name="home_hint_setup">↑ Startmenu     ·     Houd OK vast voor opties     ·     ↓ Sandwalk instellen</string>
     <string name="home_welcome">Welkom bij Second Moon</string>
     <string name="home_offer">Second Moon openen met de startknop? Kies Second Moon op het volgende scherm of later via Instellingen → Standaard startscherm.</string>
     <string name="home_later">Later</string>
@@ -509,4 +509,12 @@
     <string name="sandwalk_instructions">Druk op de startbalk op ↓ voor Sandwalk en dan op %1$s om %2$s te openen.</string>
     <string name="sandwalk_save_enable">Opslaan en inschakelen</string>
     <string name="sandwalk_try">De twee pijlen proberen zonder de app te openen?</string>
+
+    <!-- Remote navigation -->
+    <string name="library_filter_installed">Nieuw geïnstalleerd</string>
+    <string name="library_empty_recent">Hier zie je apps die je met Second Moon opent.</string>
+    <string name="library_sort_title">Apps sorteren</string>
+    <string name="library_hint_actions">Kies een app voor opties · Terug om te annuleren</string>
+    <string name="home_shortcut">↓ Sandwalk   ·   %1$s   %2$s</string>
+    <string name="dock_grow">Voeg ruimte toe en behoud alle apps</string>
 </resources>

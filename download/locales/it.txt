@@ -1,5 +1,5 @@
 Launcher Android TV con deserto animato
-Un launcher gratuito e open source per Android TV e Google TV. Preferiti, cartelle e scorciatoie Sandwalk in una barra traslucida davanti alle dune e a un’eclissi. Senza pubblicità né account.
+Un launcher gratuito e open source per Android TV e Google TV. Sfoglia i preferiti lungo le dune, riapri le app recenti o avvia un’app con due frecce in Sandwalk. Senza pubblicità né account.
 Scarica APK
 Installazione
 Guida tecnica
@@ -9,7 +9,7 @@ Installare sulla TV
 Inserisci secondmoon.pages.dev/SecondMoon.apk in un gestore di download per TV oppure trasferisci il file firmato via USB. Apri l’APK con un gestore di file. Se Android lo richiede, autorizza questa origine e conferma l’installazione.
 Apri Second Moon dalle app della TV oppure impostalo come schermata Home predefinita dal Centro di controllo o dalle impostazioni, dove supportato, con modalità di ripristino integrata. Per rimuoverlo scegli Impostazioni, App, Second Moon e Disinstalla.
 Usare il telecomando
-Spostati con destra e sinistra. OK apre l’app, Su porta al Centro di controllo e alle impostazioni, e Giù dalla barra apre le scorciatoie Sandwalk a due pressioni. Indietro chiude il pannello corrente. L’interfaccia è in inglese, francese, spagnolo, tedesco, italiano e olandese.
+Scorri la barra Orbit con Sinistra e Destra. OK apre l’app. Su seleziona App nella Home. Premi Sinistra per Recenti, ancora Sinistra per Cerca o Destra da App nella Home per Impostazioni. Premi Giù dalla barra per configurare Sandwalk. Indietro torna alla schermata precedente.
 Gestisci preferiti, cartelle, ricerca, ordinamento e app sideload dal D-pad. Proteggi app, layout o impostazioni con un PIN locale ed esporta o ripristina backup locali senza includere credenziali.
 Come si anima il deserto?
 Android disegna sabbia, foschia e riflessi su un panorama locale, con sfondi personalizzati e temi giorno/notte opzionali. Attiva la modalità inattiva OLED o disattiva il movimento per una schermata statica.
@@ -20,4 +20,4 @@ Compilare e contribuire
 Usa JDK 21, Kotlin e Android SDK 36. Il comando seguente crea un APK di sviluppo con una chiave separata. Usa un dispositivo di prova. Il codice Kotlin separa catalogo, controlli, Sandwalk, backup, ripristino e aggiornamenti.
 Questa anteprima pubblica include le funzionalità della v0.9 prima della verifica finale su TV reali per la v1.0.0. Per segnalare un problema indica modello, versione di Android e sequenza dei tasti.
 Codice sorgente
-Piano di sviluppo
+Guida al telecomando

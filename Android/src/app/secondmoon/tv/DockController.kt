@@ -8,9 +8,6 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 
 internal class DockController(
@@ -41,43 +38,25 @@ internal class DockController(
         gravity = Gravity.CENTER
         setTextColor(0xffefd9c1.toInt())
     }
-    private var sandwalkReady = false
+    private var shortcuts = SandwalkState()
     val style: GlassStyle get() = glassStyle
 
-    fun setSandwalkReady(ready: Boolean) {
-        sandwalkReady = ready
+    fun setShortcuts(state: SandwalkState) {
+        shortcuts = state
         updateHint()
     }
 
     private fun updateHint() {
         hintView.visibility = if (glassStyle.showLabels && movingAppId == null) View.VISIBLE else View.INVISIBLE
-        hintView.setText(if (sandwalkReady) R.string.home_hint else R.string.home_hint_setup)
+        val route = if (shortcuts.ready) selectedId?.let { shortcuts.routesFor(it).firstOrNull() } else null
+        hintView.text = when {
+            route != null -> context.getString(R.string.home_shortcut, route.compactLabel, context.routeLabel(route))
+            shortcuts.ready -> context.getString(R.string.home_hint)
+            else -> context.getString(R.string.home_hint_setup)
+        }
     }
 
-    private val trayOverlay = View(context).apply { background = context.glass(23) }
-
-    val trayView: FrameLayout = FrameLayout(context).apply {
-        clipToOutline = true
-        background = context.glass(23)
-    }
-
-    private val frostView = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.FIT_XY
-        alpha = .58f
-    }
-
-    private val strip = LinearLayout(context).apply {
-        gravity = Gravity.CENTER
-        setPadding(context.dp(14), context.dp(13), context.dp(14), context.dp(13))
-        clipToPadding = false
-    }
-
-    private val scrollView = HorizontalScrollView(context).apply {
-        isFocusable = false
-        isFillViewport = true
-        isHorizontalScrollBarEnabled = false
-        addView(strip, LinearLayout.LayoutParams(-2, -2))
-    }
+    val trayView = OrbitDock(context)
 
     private var tileViews = mutableListOf<Pair<String, View>>()
     private var lastApps = emptyList<TvApp>()
@@ -95,34 +74,19 @@ internal class DockController(
         setStroke(context.dp(glassStyle.focusIntensity.strokeDp), glassStyle.accent.focusStroke)
     }
 
-    init {
-        frostView.visibility = View.GONE
-        trayOverlay.visibility = View.GONE
-        trayView.addView(frostView)
-        trayView.addView(trayOverlay)
-        trayView.addView(scrollView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-    }
-
     fun isMoving(): Boolean = movingAppId != null
 
-    fun hasFocus(): Boolean = strip.hasFocus()
-
-    fun setFrostBitmap(bitmap: android.graphics.Bitmap?) {
-        frostView.setImageBitmap(bitmap)
-        val hasFrost = bitmap != null
-        frostView.visibility = if (hasFrost) View.VISIBLE else View.GONE
-        trayOverlay.visibility = if (hasFrost) View.VISIBLE else View.GONE
-    }
+    fun hasFocus(): Boolean = trayView.hasFocus()
 
     fun setMotion(enabled: Boolean) {
         motion = enabled
+        if (!enabled) positionSelection(animate = false)
     }
 
     fun setGlassStyle(style: GlassStyle) {
         glassStyle = style
         updateHint()
-        trayView.background = context.glass(23, focused = false, style = style)
-        trayOverlay.background = context.glass(23, focused = false, style = style)
+        trayView.setAccent(style.accent.underline)
         allAppsFocusRing.setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
         titleView.visibility = if (style.showLabels || movingAppId != null) View.VISIBLE else View.INVISIBLE
         for ((id, view) in tileViews) {
@@ -167,27 +131,16 @@ internal class DockController(
         lastApps = dockApps
         lastLayout = layout
 
-        val shouldRestoreFocus = requestFocus || strip.hasFocus()
-        strip.removeAllViews()
+        val shouldRestoreFocus = requestFocus || trayView.hasFocus()
+        trayView.removeAllViews()
         tileViews.clear()
 
-        val width = (context.resources.displayMetrics.widthPixels - context.dp(96 + 28 + 5 * 12)).coerceAtLeast(context.dp(500))
-        val tileWidth = width / 5
-        val tileHeight = context.dp(86)
-
         val allAppsTile = buildAllAppsTile()
-        if (movingAppId != null) allAppsTile.alpha = 0.55f
-        strip.addView(allAppsTile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
-            setMargins(context.dp(6), 0, context.dp(6), 0)
-        })
+        trayView.addTile(allAppsTile)
         tileViews.add(ALL_APPS_ID to allAppsTile)
-
         for ((index, app) in dockApps.withIndex()) {
-            val tile = buildAppTile(app, index, dockApps.size)
-            if (movingAppId != null && movingAppId != app.id) tile.alpha = 0.55f
-            strip.addView(tile, LinearLayout.LayoutParams(tileWidth, tileHeight).apply {
-                setMargins(context.dp(6), 0, context.dp(6), 0)
-            })
+            val tile = buildAppTile(app, index)
+            trayView.addTile(tile)
             tileViews.add(app.id to tile)
         }
 
@@ -200,6 +153,7 @@ internal class DockController(
             else -> ALL_APPS_ID
         }
         selectedId = targetId
+        positionSelection(animate = false)
         updateCaptionFor(targetId, catalog.isEmpty(), layout.hiddenApps.isNotEmpty())
         if (shouldRestoreFocus) {
             focusSelected()
@@ -211,23 +165,18 @@ internal class DockController(
             ?: tileViews.getOrNull(1)?.second
             ?: tileViews.firstOrNull()?.second
             ?: return false
-        val focused = target.requestFocus()
-        scrollToTile(target)
-        return focused
+        return target.requestFocus()
     }
 
-    private fun scrollToTile(tile: View) {
-        scrollView.post {
-            val viewport = scrollView.width
-            if (viewport <= 0 || strip.width <= viewport) return@post
-            val targetX = (tile.left + tile.width / 2 - viewport / 2)
-                .coerceIn(0, (strip.width - viewport).coerceAtLeast(0))
-            if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                scrollView.smoothScrollTo(targetX, 0)
-            } else {
-                scrollView.scrollTo(targetX, 0)
-            }
-        }
+    private fun positionSelection(animate: Boolean) {
+        val index = tileViews.indexOfFirst { it.first == selectedId }
+        if (index >= 0) trayView.position(index, isMoving(), animate)
+    }
+
+    private fun step(index: Int, delta: Int, event: KeyEvent): Boolean {
+        val next = Orbit.neighbor(index, delta, tileViews.size, event.repeatCount > 0)
+        if (next != index) tileViews[next].second.requestFocus()
+        return true
     }
 
     fun startMove(appId: String) {
@@ -236,7 +185,7 @@ internal class DockController(
         preMoveLayout = lastLayout
         draftLayout = lastLayout
         selectedId = appId
-        render(lastCatalogPlaceholder(), lastLayout, requestFocus = true)
+        render(fullCatalog, lastLayout, requestFocus = true)
     }
 
     fun cancelMove(): Boolean {
@@ -263,8 +212,6 @@ internal class DockController(
         fullCatalog = catalog
         render(catalog, layout, requestFocus)
     }
-
-    private fun lastCatalogPlaceholder(): List<TvApp> = fullCatalog
 
     private fun activeLayoutEntries(catalog: List<TvApp>): List<CatalogEntry> = catalog.map { it.entry }
 
@@ -302,7 +249,7 @@ internal class DockController(
         }
     }
 
-    private fun isRtl(): Boolean = strip.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    private fun isRtl(): Boolean = trayView.layoutDirection == View.LAYOUT_DIRECTION_RTL
 
     private fun buildAllAppsTile(): View {
         val allAppsLabel = context.getString(R.string.dock_all_apps)
@@ -323,7 +270,7 @@ internal class DockController(
             }
             label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             addView(label, FrameLayout.LayoutParams(-1, -1))
-            setOnFocusChangeListener { v, focused ->
+            setOnFocusChangeListener { _, focused ->
                 foreground = if (focused) allAppsFocusRing else null
                 val scale = if (focused) glassStyle.focusIntensity.scale else 1f
                 animate().cancel()
@@ -337,7 +284,7 @@ internal class DockController(
                     selectedId = ALL_APPS_ID
                     onSelectionChanged(ALL_APPS_ID)
                     updateCaptionFor(ALL_APPS_ID, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
-                    scrollToTile(v)
+                    positionSelection(animate = motion)
                 }
             }
             setOnClickListener {
@@ -352,13 +299,8 @@ internal class DockController(
                 val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
                 val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                 when (keyCode) {
-                    towardPrev -> true // Stop at start end.
-                    towardNext -> {
-                        if (tileViews.size > 1) {
-                            tileViews[1].second.requestFocus()
-                        }
-                        true
-                    }
+                    towardPrev -> step(0, -1, event)
+                    towardNext -> step(0, 1, event)
                     KeyEvent.KEYCODE_DPAD_UP -> {
                         if (movingAppId != null) true else {
                             onNavigateUp()
@@ -378,16 +320,16 @@ internal class DockController(
         return tile
     }
 
-    private fun buildAppTile(app: TvApp, index: Int, totalApps: Int): View {
+    private fun buildAppTile(app: TvApp, index: Int): View {
         val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
         return AppTile(context, app, glassStyle, accessibilityLabel = a11yLabel).apply {
-            setOnFocusChangeListener { v, focused ->
+            setOnFocusChangeListener { _, focused ->
                 highlight(focused, motion)
                 if (focused) {
                     selectedId = app.id
                     onSelectionChanged(app.id)
                     updateCaptionFor(app.id, fullCatalog.isEmpty(), lastLayout.hiddenApps.isNotEmpty())
-                    scrollToTile(v)
+                    positionSelection(animate = motion)
                 }
             }
             setOnKeyListener { _, keyCode, event ->
@@ -396,6 +338,12 @@ internal class DockController(
                 ) {
                     suppressNextClick = false
                 }
+                if (keyCode == KeyEvent.KEYCODE_MENU) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && movingAppId == null) {
+                        onAppLongPress(app)
+                    }
+                    return@setOnKeyListener true
+                }
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 if (movingAppId != null) {
                     return@setOnKeyListener handleMoveKey(keyCode)
@@ -403,16 +351,8 @@ internal class DockController(
                 val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
                 val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                 when (keyCode) {
-                    towardPrev -> {
-                        tileViews[index].second.requestFocus() // index is offset by All apps at 0.
-                        true
-                    }
-                    towardNext -> {
-                        if (index < totalApps - 1) {
-                            tileViews[index + 2].second.requestFocus()
-                        }
-                        true
-                    }
+                    towardPrev -> step(index + 1, -1, event)
+                    towardNext -> step(index + 1, 1, event)
                     KeyEvent.KEYCODE_DPAD_UP -> {
                         onNavigateUp()
                         true

@@ -49,7 +49,7 @@
     <string name="library_search_hint">Apps suchen…</string>
     <string name="library_search_clear">Suche löschen</string>
     <string name="library_filter_all">Alle</string>
-    <string name="library_filter_recent">Neu</string>
+    <string name="library_filter_recent">Zuletzt</string>
     <string name="library_filter_games">Spiele</string>
     <string name="library_sort_prefix">Sortierung: %1$s</string>
     <string name="library_sort_manual">Manuell</string>
@@ -66,7 +66,7 @@
     <string name="library_back_to_all">Zurück zu Alle</string>
     <string name="library_refresh_apps">Apps aktualisieren</string>
     <string name="library_restore_hidden">Ausgeblendete Apps einblenden</string>
-    <string name="library_hint_default">OK halten für Aktionen · Zurück zum Schließen</string>
+    <string name="library_hint_default">↑ Filter und Aktionen · OK halten für Optionen</string>
     <string name="library_hint_moving">Steuerkreuz zum Verschieben · OK zum Speichern · Zurück zum Abbrechen</string>
     <string name="library_moving_title">%1$s verschieben</string>
     <string name="library_layout_locked_toast">Layout gesperrt. Unter Einstellungen → Datenschutz entsperren.</string>
@@ -498,8 +498,8 @@
     <string name="home_apps_count">Startbildschirm   ·   %1$d von %2$d</string>
     <string name="home_apps_help">OK fügt Apps hinzu oder entfernt sie. Wähle die gewünschte Reihenfolge. Rechts zum Speichern, Zurück zum Abbrechen.</string>
     <string name="home_apps_full">Entferne zuerst eine App.</string>
-    <string name="home_hint">↑  Apps und Einstellungen     ·     OK halten für Optionen     ·     ↓  Sandwalk</string>
-    <string name="home_hint_setup">↑  Apps und Einstellungen     ·     ↓  Sandwalk einrichten</string>
+    <string name="home_hint">↑ Suche, letzte Apps und Einstellungen     ·     OK halten für Optionen     ·     ↓ Sandwalk</string>
+    <string name="home_hint_setup">↑ Startmenü     ·     OK halten für Optionen     ·     ↓ Sandwalk einrichten</string>
     <string name="home_welcome">Willkommen bei Second Moon</string>
     <string name="home_offer">Soll die Home-Taste Second Moon öffnen? Wähle Second Moon im nächsten Schritt oder später in den Einstellungen unter Standard-Home.</string>
     <string name="home_later">Später</string>
@@ -509,4 +509,12 @@
     <string name="sandwalk_instructions">Drücke in der Startleiste ↓ für Sandwalk und dann %1$s, um %2$s zu starten.</string>
     <string name="sandwalk_save_enable">Speichern und aktivieren</string>
     <string name="sandwalk_try">Beide Pfeiltasten testen, ohne die App zu starten?</string>
+
+    <!-- Remote navigation -->
+    <string name="library_filter_installed">Neu installiert</string>
+    <string name="library_empty_recent">Hier erscheinen Apps, die du mit Second Moon öffnest.</string>
+    <string name="library_sort_title">Apps sortieren</string>
+    <string name="library_hint_actions">App für Optionen wählen · Zurück zum Abbrechen</string>
+    <string name="home_shortcut">↓ Sandwalk   ·   %1$s   %2$s</string>
+    <string name="dock_grow">Platz hinzufügen und alle Apps behalten</string>
 </resources>

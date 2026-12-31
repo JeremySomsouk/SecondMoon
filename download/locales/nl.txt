@@ -1,5 +1,5 @@
 Android TV-launcher met bewegend woestijnlandschap
-Een gratis opensourcelauncher voor Android TV en Google TV. Favorieten, mappen en Sandwalk-snelkoppelingen op een doorschijnende balk met stuivend zand en een zonsverduistering. Zonder reclame of account.
+Een gratis opensourcelauncher voor Android TV en Google TV. Blader door favorieten langs de duinen, heropen recente apps of start een app met twee pijlen in Sandwalk. Zonder reclame of account.
 APK downloaden
 Installatie
 Voor ontwikkelaars
@@ -9,7 +9,7 @@ Installeren op je tv
 Voer secondmoon.pages.dev/SecondMoon.apk in een downloadapp op je tv in of zet het ondertekende bestand over via USB. Open de APK met een bestandsbeheerder. Geef zo nodig toestemming voor installatie vanuit deze bron en bevestig.
 Open Second Moon via je apps of stel het optioneel in als standaardstartscherm via het Bedieningspaneel of Instellingen waar ondersteund, met een ingebouwd herstelscherm. Verwijderen kan via Instellingen, Apps, Second Moon en Verwijderen.
 De afstandsbediening gebruiken
-Ga naar links of rechts. OK opent de app, omhoog opent het Bedieningspaneel en Instellingen, en omlaag vanaf de balk opent Sandwalk-snelkoppelingen in twee drukken. Terug sluit het paneel. De interface ondersteunt Engels, Frans, Spaans, Duits, Italiaans en Nederlands.
+Blader met Links en Rechts door de Orbit-balk. OK opent een app. Omhoog kiest Startscherm. Druk op Links voor Recent, nogmaals op Links voor Zoeken of op Rechts vanaf Startscherm voor Instellingen. Met Omlaag op de balk stel je Sandwalk in. Terug brengt je naar het vorige scherm.
 Beheer favorieten, mappen, zoeken, sorteren en optionele sideload-apps met de D-pad. Beveilig apps, indeling of instellingen met een lokale pincode en maak of herstel lokale back-ups zonder inloggegevens.
 Hoe beweegt de woestijn?
 Android tekent zandkorrels, nevel en bewegend licht over een lokaal panorama, met optionele eigen achtergronden en dag-/nacht-thema’s. Schakel de OLED-ruststand in of zet beweging uit voor een stil beeld.
@@ -20,4 +20,4 @@ Bouwen en bijdragen
 Gebruik JDK 21, Kotlin en Android SDK 36. De opdracht hieronder maakt een ontwikkelversie met een aparte sleutel. Gebruik een testapparaat. De Kotlin-code houdt appdetectie, bediening, Sandwalk, back-ups, herstel en updates gescheiden.
 Deze publieke preview bevat alle v0.9-functies in afwachting van de laatste tests op echte televisies voor v1.0.0. Vermeld bij problemen het tv-model, de Android-versie en de gebruikte knoppen.
 Broncode
-Projectplan
+Afstandsbediening

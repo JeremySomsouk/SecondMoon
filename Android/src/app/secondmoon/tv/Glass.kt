@@ -66,6 +66,7 @@ internal class GlassButton(
     initialStyle: GlassStyle = GlassStyle(),
     action: () -> Unit,
 ) : TextView(context) {
+    private var sharedBackground = false
     private var style = initialStyle
     private var unfocusedBg = context.glass(23, focused = false, style = initialStyle)
     private var focusedBg = context.glass(23, focused = true, style = initialStyle)
@@ -92,8 +93,17 @@ internal class GlassButton(
         applyVisualState(isFocused)
     }
 
+    fun useSharedBackground() {
+        sharedBackground = true
+        applyVisualState(isFocused)
+    }
+
     private fun applyVisualState(focused: Boolean) {
-        background = if (focused) focusedBg else unfocusedBg
+        background = when {
+            focused -> focusedBg
+            sharedBackground -> null
+            else -> unfocusedBg
+        }
         setTextColor(if (focused) style.accent.focusedText else 0xffffefdc.toInt())
     }
 }

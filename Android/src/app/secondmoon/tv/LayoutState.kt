@@ -89,6 +89,18 @@ data class LayoutState(
         return PinResult.Updated(copy(initialized = true, pinnedApps = pinnedApps + componentId))
     }
 
+    fun expandAndPin(componentId: String, catalog: List<CatalogEntry>): LayoutState {
+        if (dockCapacity >= MAX_DOCK_CAPACITY || componentId in hiddenApps || isPinned(componentId)) return this
+        if (catalog.none { it.id == componentId }) return this
+        val visible = resolvedDock(catalog).map { it.id }
+        val missing = pinnedApps.filterNot { it in visible || it in hiddenApps }
+        return copy(
+            initialized = true,
+            dockCapacity = dockCapacity + 1,
+            pinnedApps = visible + componentId + missing
+        )
+    }
+
     fun replacePin(targetId: String, newId: String): LayoutState {
         if (newId in hiddenApps || targetId == newId) return this
         val targetIndex = pinnedApps.indexOf(targetId)

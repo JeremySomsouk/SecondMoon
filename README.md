@@ -1,28 +1,14 @@
 # Second Moon for Android TV
 
-A free, open-source Android TV and Google TV app launcher with an animated desert wallpaper, a glass dock and D-pad navigation. Built in native Kotlin for the biggest screen in the house.
+A free, open-source Android TV and Google TV launcher. Your apps follow the curve of a desert horizon. Each tap brings another favorite into focus. No accounts, ads, autoplay or sponsored rows.
 
-**v0.9.0 public preview · Android TV 8.0+ · GPL-3.0**
+**Android TV 8.0+ · GPL-3.0 · v0.9.0 public preview**
 
-[Build from source](#build-from-source) · [Remote controls](#remote-controls) · [Developer guide](#developer-guide) · [Roadmap](plan.md) · [v0.9 verification](docs/verification-v0.9.md)
+[Remote controls](#remote-controls) · [Build from source](#build-from-source) · [Developer guide](#developer-guide) · [Device verification](docs/verification-v0.9.md)
 
-![Second Moon running on an Android TV emulator. The Settings banner has an amber focus ring beneath an eclipse over sand dunes.](download/secondmoon.webp)
+## Which version is this?
 
-## Can I download an APK?
-
-Public preview releases are enabled starting at **v0.9.0** via explicit release publishing (`./scripts/publish-release.sh --publish`). Earlier 0.x builds remain for local testing. Second Moon opens from the existing Android TV app list and can optionally be set as Default Home where Android supports it, with a built-in safe recovery screen.
-
-## What v0.9.0 includes
-
-- **App library & glass dock (v0.1–v0.2).** Browse pinned favorites in a translucent dock or open the full **All apps** grid. Organize apps into folders, search locally, filter by recently installed or Games, optionally discover sideloaded non-TV apps, sort manually or by name/recent/most-used, customize names and artwork, hide or restore apps, and adjust dock capacity and grid density.
-- **Privacy locks (v0.3).** Protect individual apps, layout edits, or sensitive launcher settings with a local PIN. Visibility and lock checks run at a shared launch boundary across the dock, grid, folders, search, recents, and Sandwalk. PIN hashes stay on the device and are excluded from logs and backups.
-- **Animated desert, glass & themes (v0.4).** Native Android Canvas drawing layers shifting highlights, dust, haze, and wind over a bundled desert panorama with no video stream. Customize local wallpapers, rotation, day/night variants, dimming, glass opacity, accent color, focus intensity, optional label hiding, and reduced/motion-free mode (**Settings → Turn off motion**).
-- **Control Center & device shortcuts (v0.5).** Open a compact right-side panel from the top controls for launcher settings, system settings, update status, startup destination, and auto-detected device shortcuts (Wi-Fi, Ethernet, Bluetooth accessories, audio output, display settings, HDMI inputs, sleep timer, screensaver, and Do Not Disturb). Unsupported actions stay hidden. See [docs/control-center.md](docs/control-center.md).
-- **Default Home & safe recovery (v0.6).** Optionally set Second Moon as Default Home via Android’s Home role (API 29+) or Home settings fallback while keeping the standalone TV app entry. After repeated interrupted startups, a minimal recovery screen lets you open system settings, restore the original launcher, reset appearance, or roll back to the last working configuration. See [docs/default-home-and-recovery.md](docs/default-home-and-recovery.md).
-- **Sandwalk shortcuts (v0.7).** Press **Down** from the dock (when enabled) to open a 2-step directional shortcut map for up to 16 apps, independent of dock order. Includes Practice mode, reduced-motion support, and shared PIN enforcement.
-- **Backups, 6 languages & accessibility (v0.8).** Export and restore versioned local JSON backups with a pre-apply preview for missing apps or images while preserving existing locks. The Android UI and site support English, French, Spanish, German, Italian, and Dutch, with RTL support, screen-reader labels, and full D-pad-only operation without touch, Menu keys, or long presses.
-- **OLED idle mode & resilience (v0.9).** Optional idle scene that fades the clock, dock, and focus indicators while respecting Android Ambient Mode and sleep settings. Rendering pauses when obscured or asleep, and waking restores the previous focus without launching the selected app. Verified with 815 JVM test assertions and Android 14 TV emulator benchmarks in [docs/verification-v0.9.md](docs/verification-v0.9.md); physical TV sign-off remains before `v1.0.0`.
-- **Stay independent of a feed.** There are no sponsored rows, autoplay previews, accounts, analytics SDKs, or recommendations. The catalog works offline.
+These instructions cover the current source, including the new Orbit dock. The [public preview](https://secondmoon.pages.dev/) may differ until the next release. To try the changes on a test TV, [build a development APK](#build-from-source).
 
 ## Set up your Home screen
 
@@ -34,18 +20,34 @@ The first time you open the dock from your TV’s app list, you can choose **Set
 
 ## Remote controls
 
-| Key | Action |
+Start with an app selected on Home. The top strip shows **Search**, **Recent**, **Home apps** and **Settings**. The clock and date use your TV’s locale.
+
+| To do this | Press |
 | --- | --- |
-| Left / Right | Move along the dock, grid, folders, or top controls |
-| Up | Reach **Home apps** from the dock, then move right for **Settings**. From the top grid row, return to filters |
-| Down | Set up or open **Sandwalk** from the dock, or return from top controls to the selected dock tile |
-| OK | Launch an app, expand **All apps**, open a folder, or activate a control |
-| Hold OK | Open app actions (pin, move, folder, rename, artwork, hide, lock, Sandwalk, app info, uninstall). Also available via **Settings → Manage apps** for remotes without reliable long press |
-| Back | Cancel an edit, close the current panel or Sandwalk map, collapse the grid, or exit preview (stays on Home when serving as Default Home) |
+| Browse the Orbit dock | **Left / Right**. With five or more tiles including All apps, the selected app stays centered. Hold to stop at the end, then tap once to wrap. Smaller collections stay in order. |
+| Open an app | **OK**. Back from the app returns to your selection. |
+| Edit favorites | **Up → OK**. If the dock fills up when pinning, you can add a space up to ten or replace a named favorite. |
+| Reopen a recent app | **Up → Left → OK**. The newest app is selected first. |
+| Search installed apps | **Up → Left → Left → OK**. Use the TV keyboard, then Search or Down to focus results. A Search key works when the TV passes it to Second Moon. |
+| Open Control Center | **Up → Right → OK**. See [device controls](docs/control-center.md). |
+| Return from the top strip | **Down** or **Back** returns to the selected app. |
+| Set up or use Sandwalk | **Down** from the dock. A favorite with a shortcut shows its two arrows below the title when labels are on. |
+| Open app options | Hold **OK** or press **Menu** on a tile. With a basic remote, open **All apps**, go up to **App actions…**, press OK, select an app and press OK again. |
+| Browse a long library | Use the arrows, or **Channel +/−** or **Page Up/Down** to jump by a screen. Up from the top row reaches the filters. |
+| Cancel or return | **Back** cancels a move or action selection, closes search or returns from a category. From the main dock it exits preview or stays on Home when set as the default. |
 
-**Missing an app?** Choose **Settings → Refresh apps**. By default, Second Moon lists activities that declare Android TV support; you can enable optional sideloaded app discovery in Settings for phone apps without a TV entry.
+**Recent** shows apps launched successfully through Second Moon, newest first. **New installs** orders visible apps by installation time. Clear the local history in **Settings → Second Moon settings → Manage apps → Clear launch history**. Hidden apps stay out of these lists, and locked apps still require a PIN. Select **Sort** to choose an order for All apps or a folder. Moving an app sets manual order.
 
-**Need device settings or want to uninstall?** Open **Control Center** or **Settings → Android TV settings**. If Second Moon is set as Default Home, restore the original launcher first (see [docs/default-home-and-recovery.md](docs/default-home-and-recovery.md)), then use the device’s Apps menu to uninstall Second Moon.
+**Missing an app?** Try **Settings → Second Moon settings → Refresh apps**. To include phone apps without a TV entry, enable sideloaded apps in **Manage apps**. Some need a pointer. The **All apps** tile always remains available.
+
+## Personalize and recover
+
+- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Turn off motion for a instant focus changes and a still background.
+- **Privacy** protects individual apps, layout changes and settings with a PIN. Local backup and restore includes a preview of missing apps or images and excludes PIN credentials.
+- **OLED idle** fades the interface and restores focus on wake. Android still controls sleep and Ambient Mode.
+- **Default Home** and [recovery](docs/default-home-and-recovery.md) let you return to your original launcher. Switch back before uninstalling Second Moon.
+
+The TV interface and website support English, French, Spanish, German, Italian and Dutch.
 
 ## Build from source
 
@@ -68,7 +70,7 @@ The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondm
 
 | Component | Responsibility |
 | --- | --- |
-| `MainActivity.kt`, `DockController.kt` | Activity lifecycle, focus coordination, dock rendering, and shared launch boundary |
+| `MainActivity.kt`, `DockController.kt`, `OrbitDock.kt` | Activity lifecycle, focus coordination, dock rendering, and shared launch boundary |
 | `AppCatalog.kt`, `CatalogModel.kt`, `BitmapDecoder.kt` | TV and sideloaded activity queries, component identity, localized sorting, and bounded artwork cache |
 | `LayoutState.kt`, `LibraryOverlay.kt`, `AppActions.kt` | Ordered pins, folders, search, sorting, hiding, overrides, and atomic persistence (`AtomicFileStore.kt`) |
 | `PrivacyModel.kt`, `PinDialog.kt`, `PinHasher.kt` | App, layout, and settings PIN locks with salted hashing and retry limits |
@@ -99,7 +101,7 @@ The Android TV workflow builds a development APK, checks all localized pages, an
 go run ./scripts/test-tv
 ```
 
-The test installs three disposable TV apps and Second Moon, dismisses the welcome prompt, cancels a Home edit, opens Sandwalk setup, checks D-pad launch and return focus, removes the selected fixture, and verifies stock Home. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
+The test installs three disposable TV apps and Second Moon, dismisses the welcome prompt, cancels a Home edit, opens Sandwalk setup, checks D-pad launch, Recent ordering and return focus, removes the selected fixture, and verifies stock Home. Set `SECOND_MOON_TV_SCREENSHOTS` to an output directory to capture the dock, picker and Recent. Discard the emulator after testing. For the offline variant, remove the Internet permission in a temporary source copy before building.
 
 ### Verify with a remote
 
@@ -108,7 +110,7 @@ The test installs three disposable TV apps and Second Moon, dismisses the welcom
 3. Disable motion, leave the app, and reopen it. The background should remain still. Re-enable motion and verify that the sand moves.
 4. Test **Sandwalk** routes, **Control Center** device shortcuts, **PIN locks**, **Backup/Restore**, and **OLED idle** wake behavior.
 5. Disconnect the network. The catalog should still open. Test a failed manual update check and retry.
-6. Exercise the [device matrix](plan.md#verification) and review [docs/verification-v0.9.md](docs/verification-v0.9.md) before marking a release ready.
+6. Repeat the remote checks on an older TV, a low-memory stick and a Google TV device. Review [the verification record](docs/verification-v0.9.md) before marking a release ready.
 
 ### Startup updates and privacy
 
@@ -134,11 +136,11 @@ Open [the local preview](http://127.0.0.1:8080/). Edit the translations in `down
 
 The release owner can run `./scripts/publish-release.sh --prepare` with the private signing key to stage a signed build locally. Public releases are allowed starting at `v0.9.0` via explicit `./scripts/publish-release.sh --publish`; earlier 0.x versions are rejected. Building and pushing source code cannot deploy a release.
 
-For `v1.0.0`, complete the physical hardware verification and [release checklist](plan.md), test a release-key upgrade from `v0.9.0`, update preview copy across all six locales, verify version codes, and back up the signing key securely. Production deployment is a separate explicit action. Never commit signing material or credentials.
+For `v1.0.0`, complete physical hardware verification, test a release-key upgrade from `v0.9.0`, update preview copy across all six locales, verify version codes, and back up the signing key securely. Production deployment is a separate explicit action. Never commit signing material or credentials.
 
 ## Contributing
 
-Start with an open task in [plan.md](plan.md). Include the TV model or emulator image, Android version, remote sequence, expected result, and observed behavior when reporting a problem. Keep screenshots free of account information.
+Include the TV model or emulator image, Android version, remote sequence, expected result, and observed behavior when reporting a problem. Keep screenshots free of account information.
 
 Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The desert panorama was AI-generated for this project. The motion is rendered on the device.
 

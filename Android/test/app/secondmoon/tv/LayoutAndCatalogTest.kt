@@ -121,6 +121,13 @@ fun main() {
     assertEquals(5, fullDock.pinnedApps.size, "Seeded up to capacity 5")
     val pinResult = fullDock.pinApp(extra2.id)
     assertTrue(pinResult is PinResult.DockFull, "Pinning to full dock returns DockFull")
+    val expanded = fullDock.expandAndPin(extra2.id, bigCatalog)
+    assertEquals(fullDock.pinnedApps + extra2.id, expanded.pinnedApps, "Expanding keeps existing choices")
+    assertEquals(6, expanded.dockCapacity, "Only one extra space needed")
+    assertEquals(fullDock, fullDock.expandAndPin(tvA.id, bigCatalog), "Never add a duplicate")
+    assertEquals(fullDock, fullDock.expandAndPin(extra2.id, bigCatalog.dropLast(1)), "Ignore missing component")
+    val atLimit = fullDock.copy(dockCapacity = LayoutState.MAX_DOCK_CAPACITY)
+    assertEquals(atLimit, atLimit.expandAndPin(extra2.id, bigCatalog), "Never exceed dock limit")
     val replaced = fullDock.replacePin(tvB.id, extra2.id)
     assertEquals(extra2.id, replaced.pinnedApps[fullDock.pinnedApps.indexOf(tvB.id)], "Replacement preserves slot")
     assertTrue(tvB.id !in replaced.pinnedApps, "Replaced app removed from pins")
@@ -157,6 +164,18 @@ fun main() {
     assertEquals(baseManual.allAppsOrder, withStats.allAppsOrder, "Changing sort preserves manual order")
     val recents = CatalogLogic.filterAndSearch(bigCatalog, withStats, LibraryFilter.ALL, null, "", locale)
     assertEquals(listOf(extra2.id, tvB.id), recents.take(2).map { it.id }, "Recently launched sorts newest first")
+    fun recentIds(layout: LayoutState, query: String = "") = CatalogLogic.filterAndSearch(
+        bigCatalog, layout, LibraryFilter.RECENTLY_LAUNCHED, null, query, locale
+    ).map { it.id }
+    assertEquals(listOf(extra2.id, tvB.id), recentIds(withStats), "Only opened apps, newest first")
+    assertEquals(listOf(tvB.id), recentIds(withStats.hideApp(extra2.id)), "No hidden apps in history")
+    assertEquals(listOf(extra2.id), recentIds(withStats, "news"), "Search inside recents")
+    assertTrue(recentIds(withStats.clearLaunchHistory()).isEmpty(), "Clearing history empties Recent")
+    assertTrue(recentIds(baseManual.recordLaunch("gone/.Main", 5L)).isEmpty(), "Removed apps stay out")
+    assertEquals(7, pageTarget(1, 13, 3, 2), "Channel down keeps the column")
+    assertEquals(12, pageTarget(11, 13, 3, 2), "Short last row clamps")
+    assertEquals(3, pageTarget(11, 13, 4, -4), "Channel up stops in the top row")
+    assertEquals(-1, pageTarget(0, 0, 3, 2), "No page in an empty library")
     val mostUsed = CatalogLogic.filterAndSearch(
         bigCatalog,
         withStats.setAllAppsSort(SortMode.MOST_USED),

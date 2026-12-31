@@ -218,7 +218,7 @@ func renderPage(l langInfo, release releaseMeta, srcDir string) (string, error) 
 			pBuf.WriteString("</p>")
 		}
 		if s.anchor == "dev" {
-			fmt.Fprintf(&pBuf, `<pre>./scripts/build-android.sh</pre><a href="%s">%s ↗</a> · <a href="%s/blob/HEAD/plan.md">%s ↗</a>`,
+			fmt.Fprintf(&pBuf, `<pre>./scripts/build-android.sh</pre><a href="%s">%s ↗</a> · <a href="%s/blob/HEAD/README.md#remote-controls">%s ↗</a>`,
 				repoURL, t[21], repoURL, t[22])
 		}
 		fmt.Fprintf(&secBuf, `<section id="%s"><h2>%s</h2><div>%s</div></section>`, s.anchor, t[s.index], pBuf.String())
@@ -385,7 +385,7 @@ func build(dest, apkPath, manifestFile, srcDir string) error {
 	llms := fmt.Sprintf(`# Second Moon
 
 > Free native Kotlin app launcher for Android TV 8+ and Google TV. Version %s is a public preview.
-> Includes a glass dock, animated desert wallpaper, pinning, folders, search, app PIN locks, Control Center,
+> Includes the Orbit dock, desert wallpaper, favorites, folders, local app search, Recent, PIN locks, Control Center,
 > optional Default Home with safe recovery, Sandwalk 2-step D-pad shortcuts, local backup and restore,
 > OLED idle mode, a 6-language TV interface (EN, FR, ES, DE, IT, NL) and verified startup updates.
 
@@ -394,7 +394,7 @@ func build(dest, apkPath, manifestFile, srcDir string) error {
 
 ## Developers
 - [Source and build guide](%s)
-- [Roadmap](%s/blob/HEAD/plan.md)
+- [Remote controls](%s/blob/HEAD/README.md#remote-controls)
 - [Release metadata](%s/latest.json)
 - [Signed APK](%s/SecondMoon.apk)
 `, versionName, llmsLinks.String(), repoURL, repoURL, baseURL, baseURL)

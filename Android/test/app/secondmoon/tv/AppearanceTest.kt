@@ -13,6 +13,24 @@ private fun <T> assertEquals(expected: T, actual: T, message: String) {
 }
 
 fun main() {
+    for (count in 1..11) {
+        for (focus in 0 until count) {
+            val slots = (0 until count).map { Orbit.offset(it, focus, count) }
+            val visible = slots.filter { it in -2f..2f }
+            assertEquals(minOf(5, count), visible.distinct().size, "One app per visible position")
+            if (count >= Orbit.WINDOW) {
+                assertEquals(0f, slots[focus], "Focused tile is centered")
+                assertEquals(-1f, slots[Orbit.neighbor(focus, -1, count, false)], "Left neighbor")
+                assertEquals(1f, slots[Orbit.neighbor(focus, 1, count, false)], "Right neighbor")
+            } else {
+                assertEquals(slots.sorted(), slots, "Small collections stay in order")
+            }
+        }
+        assertEquals(0, Orbit.neighbor(0, -1, count, true), "Held left stops")
+        assertEquals(count - 1, Orbit.neighbor(count - 1, 1, count, true), "Held right stops")
+        assertEquals(if (count < Orbit.WINDOW) 0 else count - 1, Orbit.neighbor(0, -1, count, false), "Tap at start")
+    }
+
     // 1. All five native scenes exist.
     assertEquals(
         listOf(

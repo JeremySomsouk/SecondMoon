@@ -38,7 +38,8 @@ internal fun Context.label(sort: SortMode): String = when (sort) {
 
 internal fun Context.label(filter: LibraryFilter): String = when (filter) {
     LibraryFilter.ALL -> getString(R.string.library_filter_all)
-    LibraryFilter.RECENTLY_INSTALLED -> getString(R.string.library_filter_recent)
+    LibraryFilter.RECENTLY_LAUNCHED -> getString(R.string.library_filter_recent)
+    LibraryFilter.RECENTLY_INSTALLED -> getString(R.string.library_filter_installed)
     LibraryFilter.GAMES -> getString(R.string.library_filter_games)
 }
 

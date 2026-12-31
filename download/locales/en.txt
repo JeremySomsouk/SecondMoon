@@ -1,5 +1,5 @@
 Android TV launcher with an animated desert
-A free, open-source app launcher for Android TV and Google TV. Browse pinned apps, folders and Sandwalk shortcuts in a glass dock over drifting sand and an eclipse. No ads or account.
+A free, open-source launcher for Android TV and Google TV. Browse favorites along the desert horizon, reopen recent apps or launch an app with two Sandwalk arrows. No ads or account.
 Download APK
 Installation
 Developer guide
@@ -9,7 +9,7 @@ Install on your TV
 Enter secondmoon.pages.dev/SecondMoon.apk in a TV downloader, or transfer the signed file by USB. Open the APK with a file manager. Allow that source to install apps if Android asks, then confirm Install.
 Open Second Moon from your TV’s apps, or optionally choose it as Default Home in Control Center or Settings where supported, with a built-in recovery screen. To remove it, open Android TV settings, select Apps, then Second Moon and Uninstall.
 Use the remote
-Move left or right to browse. Press OK to launch, Up for Control Center and Settings, or Down from the dock to open Sandwalk 2-step shortcuts. Back closes the current panel. The interface supports English, French, Spanish, German, Italian and Dutch.
+Left and Right browse the Orbit dock. OK opens an app. Press Up for Home apps, then Left for Recent, Left again for Search, or Right from Home apps for Settings. Down from the dock sets up Sandwalk. Back returns to the previous screen.
 Manage pins, folders, search, sorting and optional sideloaded apps right from the D-pad. Protect selected apps, layout edits or settings with a local PIN, and export or restore local backups without including credentials.
 How does the wallpaper move?
 Native Android drawing adds windblown grains, haze and moving light to a local panorama, with optional custom wallpapers and day/night scenes. Enable OLED idle mode or Settings → Turn off motion for a still screen.
@@ -20,4 +20,4 @@ Build and extend
 Use JDK 21, Kotlin and Android SDK 36. Run the command below for a development APK with a separate signing key. Use a test device. The native Kotlin source separates app discovery, glass controls, Sandwalk, backups, recovery and updates.
 This public preview includes the full v0.9 feature set ahead of physical-TV sign-off for v1.0.0. For a bug report, include the TV model, Android version and remote steps.
 Source code
-Roadmap
+Remote controls

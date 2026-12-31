@@ -66,7 +66,7 @@
     <string name="library_back_to_all">Retour à Toutes</string>
     <string name="library_refresh_apps">Actualiser les applis</string>
     <string name="library_restore_hidden">Restaurer les applis masquées</string>
-    <string name="library_hint_default">Maintenir OK pour les actions · Retour pour fermer</string>
+    <string name="library_hint_default">↑ Filtres et actions · OK maintenu pour les options</string>
     <string name="library_hint_moving">Flèches pour déplacer · OK pour valider · Retour pour annuler</string>
     <string name="library_moving_title">Déplacement de %1$s</string>
     <string name="library_layout_locked_toast">Disposition verrouillée. Déverrouillez dans Paramètres → Confidentialité.</string>
@@ -498,8 +498,8 @@
     <string name="home_apps_count">Applis de l’accueil   ·   %1$d sur %2$d</string>
     <string name="home_apps_help">OK ajoute ou retire une appli. Choisissez-les dans l’ordre souhaité. Droite pour enregistrer, Retour pour annuler.</string>
     <string name="home_apps_full">Retirez une appli pour libérer une place.</string>
-    <string name="home_hint">↑  Applis et réglages     ·     OK maintenu pour les options     ·     ↓  Sandwalk</string>
-    <string name="home_hint_setup">↑  Applis et réglages     ·     ↓  Configurer les raccourcis Sandwalk</string>
+    <string name="home_hint">↑ Recherche, applis récentes et paramètres     ·     OK maintenu pour les options     ·     ↓ Sandwalk</string>
+    <string name="home_hint_setup">↑ Menu d’accueil     ·     OK maintenu pour les options     ·     ↓ Configurer les raccourcis Sandwalk</string>
     <string name="home_welcome">Bienvenue sur Second Moon</string>
     <string name="home_offer">Afficher Second Moon quand vous appuyez sur Accueil ? Sélectionnez Second Moon à l’écran suivant ou faites-le plus tard dans Paramètres → Accueil par défaut.</string>
     <string name="home_later">Plus tard</string>
@@ -509,4 +509,12 @@
     <string name="sandwalk_instructions">Sur la rangée d’accueil, appuyez sur ↓ pour ouvrir Sandwalk, puis sur %1$s pour lancer %2$s.</string>
     <string name="sandwalk_save_enable">Enregistrer et activer</string>
     <string name="sandwalk_try">Tester les deux flèches sans ouvrir l’appli ?</string>
+
+    <!-- Remote navigation -->
+    <string name="library_filter_installed">Installations récentes</string>
+    <string name="library_empty_recent">Les applis ouvertes avec Second Moon apparaîtront ici.</string>
+    <string name="library_sort_title">Trier les applis</string>
+    <string name="library_hint_actions">Choisissez une appli à gérer · Retour pour annuler</string>
+    <string name="home_shortcut">↓ Sandwalk   ·   %1$s   %2$s</string>
+    <string name="dock_grow">Ajouter une place et garder les applis</string>
 </resources>

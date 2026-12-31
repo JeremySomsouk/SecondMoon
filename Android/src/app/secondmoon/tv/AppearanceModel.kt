@@ -190,3 +190,22 @@ data class AppearanceState(
     fun withGlassOpacityPercent(percent: Int): AppearanceState =
         copy(glassOpacityPercent = percent.coerceIn(MIN_GLASS_OPACITY_PERCENT, MAX_GLASS_OPACITY_PERCENT))
 }
+
+/** One view per app. With five or more items the nearest two neighbors flank the selection. */
+internal object Orbit {
+    const val WINDOW = 5
+
+    fun offset(index: Int, focused: Int, count: Int): Float {
+        if (count < WINDOW) return index - (count - 1) / 2f
+        val delta = Math.floorMod(index - focused + count / 2, count) - count / 2
+        return delta.toFloat()
+    }
+
+    fun neighbor(index: Int, direction: Int, count: Int, repeated: Boolean): Int {
+        if (count <= 1) return 0
+        val next = index + direction
+        // A held arrow stops after one pass. A fresh press can cross the seam.
+        return if (count < WINDOW || repeated) next.coerceIn(0, count - 1)
+        else Math.floorMod(next, count)
+    }
+}

@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -97,13 +96,15 @@ class MainActivity : Activity() {
             if (::controlCenter.isInitialized) controlCenter.refreshInPlace()
         }
     }
+    private val search by lazy { control(getString(R.string.library_search)) { openLibrary(LibraryEntry.SEARCH) } }
+    private val recent by lazy { control(getString(R.string.library_filter_recent)) { openLibrary(LibraryEntry.RECENT) } }
     private val homeApps by lazy { control(getString(R.string.home_apps)) { chooseHomeApps() } }
     private val settings by lazy { control(getString(R.string.dock_settings)) { openControlCenter() } }
 
     private lateinit var wallpaperView: ImageView
     private lateinit var dimmingView: View
-    private lateinit var brandLabel: View
-    private lateinit var clockView: TextClock
+    private lateinit var clockGroup: View
+    private lateinit var toolbar: LinearLayout
     private lateinit var headerView: LinearLayout
     private lateinit var dock: DockController
     private lateinit var library: LibraryOverlay
@@ -142,10 +143,10 @@ class MainActivity : Activity() {
             when (surface) {
                 AppSurface.DOCK -> dock.startMove(app.id)
                 AppSurface.ALL_APPS, AppSurface.FOLDER -> {
-                    if (!library.isOpen()) library.open(apps, layout, folderId)
+                    if (!library.isOpen()) openLibrary(folder = folderId)
                     library.startMove(app.id)
                 }
-                AppSurface.MANAGE -> Unit
+                AppSurface.FILTERED, AppSurface.MANAGE -> Unit
             }
         }
 
@@ -248,12 +249,7 @@ class MainActivity : Activity() {
 
         dock = DockController(
             context = this,
-            onOpenLibrary = {
-                idleController.setObscured(true)
-                scene.animateWind(false)
-                library.open(apps, layout)
-                updateBackgroundFocusability()
-            },
+            onOpenLibrary = { openLibrary() },
             onLaunchApp = { app -> launchApp(app) },
             onAppLongPress = { app -> showAppActions(app, AppSurface.DOCK, null) },
             onNavigateUp = { homeApps.requestFocus() },
@@ -263,7 +259,7 @@ class MainActivity : Activity() {
             onNavigateDown = { openSandwalkFromDock() }
         )
         dock.setSelectedId(state?.getString(STATE_SELECTED))
-        dock.setSandwalkReady(sandwalkState.ready)
+        dock.setShortcuts(sandwalkState)
         dock.setMotion(appearance.motionEnabled)
         dock.setLockedApps(if (privacy.hasPin) privacy.lockedApps else emptySet())
 
@@ -385,26 +381,50 @@ class MainActivity : Activity() {
         root.addView(View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x630b0500, Color.TRANSPARENT, Color.TRANSPARENT, 0x970c0603.toInt())
+                intArrayOf(0x7509030a, Color.TRANSPARENT, 0x1608050c, 0xd308050c.toInt())
             )
         })
 
-        brandLabel = caption(getString(R.string.brand_label), 16f).apply {
-            letterSpacing = .26f
-            typeface = Typeface.DEFAULT_BOLD
+        clockGroup = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.twin_moons)
+                contentDescription = getString(R.string.brand_label)
+            }, dp(42), dp(42))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPaddingRelative(dp(8), 0, 0, 0)
+                addView(TextClock(context).apply {
+                    textSize = 23f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setSingleLine()
+                    setTextColor(0xfffff1de.toInt())
+                    setShadowLayer(5f, 0f, 2f, Color.BLACK)
+                })
+                addView(TextClock(context).apply {
+                    val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEE MMM d")
+                    format12Hour = pattern
+                    format24Hour = pattern
+                    setSingleLine()
+                    textSize = 13f
+                    setTextColor(0xffffdeb6.toInt())
+                    setShadowLayer(5f, 0f, 1f, Color.BLACK)
+                })
+            })
         }
-        clockView = TextClock(this@MainActivity).apply {
-            textSize = 21f
-            setTextColor(0xffffefdc.toInt())
-            setPaddingRelative(dp(20), 0, 0, 0)
-            setShadowLayer(5f, 0f, 2f, Color.BLACK)
+        val headerActions = listOf(search, recent, homeApps, settings)
+        toolbar = LinearLayout(this).apply {
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            for (button in headerActions) {
+                button.maxWidth = (resources.displayMetrics.widthPixels - dp(288)) / headerActions.size
+                button.useSharedBackground()
+                addView(button, LinearLayout.LayoutParams(-2, -2))
+            }
         }
         headerView = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(brandLabel, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(homeApps, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
-            addView(settings, LinearLayout.LayoutParams(-2, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(clockView)
+            addView(clockGroup, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(toolbar)
         }
         val returnToDock = View.OnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -413,8 +433,7 @@ class MainActivity : Activity() {
                 false
             }
         }
-        settings.setOnKeyListener(returnToDock)
-        homeApps.setOnKeyListener(returnToDock)
+        headerActions.forEach { it.setOnKeyListener(returnToDock) }
         root.addView(headerView, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             setMargins(dp(48), dp(28), dp(48), 0)
         })
@@ -422,15 +441,15 @@ class MainActivity : Activity() {
         val width = resources.displayMetrics.widthPixels - dp(96)
         root.addView(
             dock.trayView,
-            FrameLayout.LayoutParams(width, dp(112), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(52)
+            FrameLayout.LayoutParams(width, dp(174), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(64)
             }
         )
         dock.titleView.minimumHeight = dp(38)
         root.addView(
             dock.titleView,
             FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = dp(168)
+                bottomMargin = dp(49)
             }
         )
         root.addView(dock.hintView, FrameLayout.LayoutParams(width, dp(28), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -537,6 +556,14 @@ class MainActivity : Activity() {
         }
         if (::sandwalk.isInitialized && sandwalk.isOpen() && event.action == KeyEvent.ACTION_UP) {
             sandwalk.handleExternalKeyUp(event.keyCode)
+        }
+        // Only handle local search when Android delivers the key to the foreground launcher.
+        if (event.keyCode == KeyEvent.KEYCODE_SEARCH && receiverRegistered && !exitedToRecovery &&
+            !controlCenter.isOpen() && !sandwalk.isOpen() && !dock.isMoving() && !library.isMoving()) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (library.isOpen()) library.focusSearch() else openLibrary(LibraryEntry.SEARCH)
+            }
+            return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -645,6 +672,7 @@ class MainActivity : Activity() {
             if (controlCenter.handleBack()) return true
             if (library.handleBack()) return true
             if (dock.cancelMove()) return true
+            if (headerView.hasFocus() && dock.focusSelected()) return true
         }
         if (homeRoleHelper.isDefaultHome() || homeRoleHelper.isHomeIntent(intent)) return true
         worker.execute { recoveryStore.markNormalExit() }
@@ -685,9 +713,15 @@ class MainActivity : Activity() {
             sandwalk.discardAndClose()
             updateBackgroundFocusability()
         }
-        if (receiverRegistered && !exitedToRecovery && !controlCenter.isOpen() && !library.isOpen() && !dock.hasFocus()) {
-            dock.focusSelected()
+        if (!receiverRegistered || exitedToRecovery) return
+        if (homeRoleHelper.isHomeIntent(intent)) {
+            launcher.cancelPending()
+            PinDialog.dismissActive()
+            if (controlCenter.isOpen()) controlCenter.close()
+            if (library.isOpen()) library.close()
+            dock.cancelMove()
         }
+        if (!controlCenter.isOpen() && !library.isOpen() && !dock.hasFocus()) dock.focusSelected()
     }
 
     private fun refresh(invalidateAll: Boolean, targetPackage: String?) {
@@ -734,8 +768,7 @@ class MainActivity : Activity() {
                     val folder = restoreFolderId
                     restoreLibraryOnLoad = false
                     restoreFolderId = null
-                    library.open(apps, layout, folder)
-                    updateBackgroundFocusability()
+                    openLibrary(folder = folder)
                 } else {
                     library.update(apps, layout)
                     evaluateStartupOnce(next)
@@ -831,6 +864,8 @@ class MainActivity : Activity() {
             focusIntensity = next.focusIntensity,
             showLabels = next.showAppLabels
         )
+        search.applyStyle(style)
+        recent.applyStyle(style)
         homeApps.applyStyle(style)
         settings.applyStyle(style)
         dock.setMotion(next.motionEnabled)
@@ -845,8 +880,8 @@ class MainActivity : Activity() {
         val dimAlpha = (next.dimmingPercent.coerceIn(0, 70) * 255 / 100)
         dimmingView.setBackgroundColor(Color.argb(dimAlpha, 0, 0, 0))
 
-        brandLabel.visibility = if (next.showHeaderControls) View.VISIBLE else View.INVISIBLE
-        clockView.visibility = if (next.showHeaderControls) View.VISIBLE else View.GONE
+        toolbar.background = glass(25, style = style)
+        clockGroup.visibility = if (next.showHeaderControls) View.VISIBLE else View.INVISIBLE
 
         scene.setSceneTheme(next.effectiveScene(currentHour()))
         if (::idleController.isInitialized) {
@@ -861,7 +896,6 @@ class MainActivity : Activity() {
             loadedWallpaperPath = null
             wallpaperView.visibility = View.GONE
             wallpaperView.setImageDrawable(null)
-            dock.setFrostBitmap(null)
             scene.setLocalWallpaperMode(false)
             return
         }
@@ -872,16 +906,6 @@ class MainActivity : Activity() {
         }
         bg.execute {
             val bitmap = appearanceStore.loadWallpaperBitmap(wpPath)
-            val blur = bitmap?.let {
-                runCatching {
-                    val low = Bitmap.createScaledBitmap(it, 36, 20, true)
-                    try {
-                        Bitmap.createBitmap(low, 2, 14, 32, 5)
-                    } finally {
-                        if (low !== it) low.recycle()
-                    }
-                }.getOrNull()
-            }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (appearance.activeLocalWallpaperPath() != wpPath) return@runOnUiThread
@@ -889,7 +913,6 @@ class MainActivity : Activity() {
                     loadedWallpaperPath = null
                     wallpaperView.visibility = View.GONE
                     wallpaperView.setImageDrawable(null)
-                    dock.setFrostBitmap(null)
                     scene.setLocalWallpaperMode(false)
                     applyAppearance(appearance.withFallbackToScene(), persist = true)
                     Toast.makeText(this, R.string.main_wallpaper_unavailable_fallback, Toast.LENGTH_SHORT).show()
@@ -897,7 +920,6 @@ class MainActivity : Activity() {
                     loadedWallpaperPath = wpPath
                     wallpaperView.setImageBitmap(bitmap)
                     wallpaperView.visibility = View.VISIBLE
-                    dock.setFrostBitmap(blur)
                     scene.setLocalWallpaperMode(true)
                 }
             }
@@ -934,6 +956,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openLibrary(entry: LibraryEntry = LibraryEntry.ALL, folder: String? = null) {
+        idleController.setObscured(true)
+        scene.animateWind(false)
+        library.open(apps, layout, folder, entry)
+        updateBackgroundFocusability()
+    }
+
     private fun openControlCenter() {
         dockIdBeforeControlCenter = dock.getSelectedId()
         idleController.setObscured(true)
@@ -956,11 +985,7 @@ class MainActivity : Activity() {
         )
         when (decision) {
             StartupDecision.StayOnDock -> Unit
-            StartupDecision.OpenAllApps -> {
-                scene.animateWind(false)
-                library.open(apps, layout)
-                updateBackgroundFocusability()
-            }
+            StartupDecision.OpenAllApps -> openLibrary()
             is StartupDecision.LaunchApp -> {
                 val target = loadedApps.firstOrNull { it.id == decision.componentId } ?: return
                 launchApp(target)
@@ -1438,7 +1463,7 @@ class MainActivity : Activity() {
                         appearance = nextAppearance
                         startupPreference = nextStartup
                         sandwalkState = nextSandwalk
-                        dock.setSandwalkReady(sandwalkState.ready)
+                        dock.setShortcuts(sandwalkState)
                         applyAppearance(appearance, persist = false)
                         val keepDockFocus = !library.isOpen() && !controlCenter.isOpen() && !sandwalk.isOpen()
                         dock.updateCatalogAndRender(apps, layout, requestFocus = keepDockFocus)
@@ -1513,7 +1538,7 @@ class MainActivity : Activity() {
 
     private fun applySandwalkUpdate(next: SandwalkState) {
         sandwalkState = next
-        dock.setSandwalkReady(next.ready)
+        dock.setShortcuts(next)
         val snapshot = next
         worker.execute { sandwalkStore.save(snapshot) }
         if (::sandwalk.isInitialized) sandwalk.refreshIfOpen()

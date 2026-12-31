@@ -14,7 +14,8 @@ enum class SortMode(val label: String) {
 
 enum class LibraryFilter(val label: String) {
     ALL("All"),
-    RECENTLY_INSTALLED("Recent"),
+    RECENTLY_LAUNCHED("Recent"),
+    RECENTLY_INSTALLED("New installs"),
     GAMES("Games")
 }
 
@@ -143,6 +144,10 @@ object CatalogLogic {
                     layout.launchHistory,
                     locale
                 )
+                LibraryFilter.RECENTLY_LAUNCHED -> sortEntries(
+                    visible.filter { (layout.launchHistory[it.id]?.count ?: 0) > 0 },
+                    SortMode.RECENTLY_LAUNCHED, emptyList(), layout.customLabels, layout.launchHistory, locale
+                )
                 LibraryFilter.RECENTLY_INSTALLED -> {
                     val alphaComparator = precomputedAlphaComparator(visible, layout.customLabels, locale)
                     visible.sortedWith(Comparator { a, b ->
@@ -178,4 +183,12 @@ internal fun artworkSize(width: Int, height: Int, banner: Boolean): Pair<Int, In
     val scale = minOf(maxWidth.toDouble() / width, maxHeight.toDouble() / height)
     return Math.round(width * scale).toInt().coerceAtLeast(1) to
         Math.round(height * scale).toInt().coerceAtLeast(1)
+}
+
+/** Keep the same column over long jumps, clamping a short final row to its last app. */
+internal fun pageTarget(index: Int, size: Int, columns: Int, rows: Int): Int {
+    if (size <= 0 || columns <= 0) return -1
+    val current = index.coerceIn(0, size - 1)
+    val row = (current / columns + rows).coerceIn(0, (size - 1) / columns)
+    return minOf(size - 1, row * columns + current % columns)
 }

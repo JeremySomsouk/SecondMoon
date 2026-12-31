@@ -12,7 +12,7 @@ To make a change later, open **Control Center → Default Home** (or **Second Mo
 - **Android 8–9 (API 26–28) or devices without `ROLE_HOME`:** Second Moon opens the system **Home app** or **Default apps** settings screen when resolvable.
 - **Restricted firmware without a Home role or Home settings screen:** Second Moon explains the limitation and stays usable as a standalone TV app opened from the stock launcher.
 
-Second Moon keeps its `LEANBACK_LAUNCHER` entry separate from its `HOME` (`MAIN` + `HOME` + `DEFAULT`) intent filter, and uses `singleTask` launch mode. Repeated Home button presses keep a single activity instance and preserve your current focus and selection.
+Second Moon keeps its `LEANBACK_LAUNCHER` entry separate from its `HOME` (`MAIN` + `HOME` + `DEFAULT`) intent filter, and uses `singleTask` launch mode. When Android sends a new Home intent to the running launcher, Second Moon closes the grid, Control Center or Sandwalk, cancels unfinished moves and returns to the dock. It does not replay the startup destination.
 
 ## Restoring the Original Launcher
 

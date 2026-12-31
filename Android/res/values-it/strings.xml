@@ -66,7 +66,7 @@
     <string name="library_back_to_all">Torna a Tutte</string>
     <string name="library_refresh_apps">Aggiorna app</string>
     <string name="library_restore_hidden">Ripristina app nascoste</string>
-    <string name="library_hint_default">Tieni premuto OK per azioni · Indietro per chiudere</string>
+    <string name="library_hint_default">↑ Filtri e azioni · Tieni premuto OK per le opzioni</string>
     <string name="library_hint_moving">Frecce per spostare · OK per salvare · Indietro per annullare</string>
     <string name="library_moving_title">Spostamento di %1$s</string>
     <string name="library_layout_locked_toast">Layout bloccato. Sblocca in Impostazioni → Privacy.</string>
@@ -498,8 +498,8 @@
     <string name="home_apps_count">App nella Home   ·   %1$d di %2$d</string>
     <string name="home_apps_help">OK aggiunge o rimuove le app. Sceglile in ordine. Destra per salvare, Indietro per annullare.</string>
     <string name="home_apps_full">Rimuovi prima un’app.</string>
-    <string name="home_hint">↑  App e impostazioni     ·     Tieni premuto OK per le opzioni     ·     ↓  Sandwalk</string>
-    <string name="home_hint_setup">↑  App e impostazioni     ·     ↓  Configura scorciatoie Sandwalk</string>
+    <string name="home_hint">↑ Ricerca, app recenti e impostazioni     ·     Tieni premuto OK per le opzioni     ·     ↓ Sandwalk</string>
+    <string name="home_hint_setup">↑ Menu Home     ·     Tieni premuto OK per le opzioni     ·     ↓ Configura Sandwalk</string>
     <string name="home_welcome">Benvenuto su Second Moon</string>
     <string name="home_offer">Vuoi aprire Second Moon con il tasto Home? Seleziona Second Moon nella prossima schermata o più tardi in Impostazioni → Home predefinita.</string>
     <string name="home_later">Più tardi</string>
@@ -509,4 +509,12 @@
     <string name="sandwalk_instructions">Dalla barra della Home premi ↓ per aprire Sandwalk, poi %1$s per avviare %2$s.</string>
     <string name="sandwalk_save_enable">Salva e attiva</string>
     <string name="sandwalk_try">Vuoi provare le due frecce senza aprire l’app?</string>
+
+    <!-- Remote navigation -->
+    <string name="library_filter_installed">Nuove installazioni</string>
+    <string name="library_empty_recent">Qui vedrai le app che apri con Second Moon.</string>
+    <string name="library_sort_title">Ordina app</string>
+    <string name="library_hint_actions">Scegli un’app per le opzioni · Indietro per annullare</string>
+    <string name="home_shortcut">↓ Sandwalk   ·   %1$s   %2$s</string>
+    <string name="dock_grow">Aggiungi spazio e mantieni tutte le app</string>
 </resources>

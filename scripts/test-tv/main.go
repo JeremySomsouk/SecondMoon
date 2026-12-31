@@ -195,6 +195,27 @@ func press(keycode string) error {
 	return err
 }
 
+// Save only when requested, on the fresh, offline TV image used by this test.
+func capture(name string) error {
+	dir := os.Getenv("SECOND_MOON_TV_SCREENSHOTS")
+	if dir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	data, err := exec.CommandContext(ctx, "adb", "exec-out", "screencap", "-p").Output()
+	if err != nil {
+		return err
+	}
+	if !bytes.HasPrefix(data, []byte("\x89PNG")) {
+		return errors.New("invalid TV screenshot")
+	}
+	return os.WriteFile(filepath.Join(dir, name+".png"), data, 0o644)
+}
+
 func runSmoke() error {
 	sdk := os.Getenv("ANDROID_HOME")
 	if sdk == "" {
@@ -284,8 +305,13 @@ func runSmoke() error {
 	if err := waitFor(focused, "000 Test 0"); err != nil {
 		return err
 	}
+	if err := capture("home"); err != nil {
+		return err
+	}
 	// The disposable English TV image starts with no shortcuts and a seeded dock.
 	for _, step := range []struct{ key, marker string }{
+		{"DPAD_UP", "Home apps"},
+		{"BACK", "000 Test 0"},
 		{"DPAD_UP", "Home apps"},
 		{"DPAD_CENTER", "OK adds or removes"},
 		{"DPAD_CENTER", "000 Test 0, Pin to dock"},
@@ -298,6 +324,11 @@ func runSmoke() error {
 		}
 		if err := waitForUI(step.marker); err != nil {
 			return err
+		}
+		if step.marker == "OK adds or removes" {
+			if err := capture("home-apps"); err != nil {
+				return err
+			}
 		}
 	}
 	if err := press("BACK"); err != nil {
@@ -332,12 +363,35 @@ func runSmoke() error {
 		fmt.Println("Launch and return passed", pkg)
 	}
 
-	if err := press("DPAD_LEFT"); err != nil {
+	// Recent opens on Test 2. Selecting the preceding launch and backing out
+	// must leave the original dock selection unchanged.
+	for _, key := range []string{"DPAD_UP", "DPAD_LEFT", "DPAD_CENTER"} {
+		if err := press(key); err != nil {
+			return err
+		}
+	}
+	if err := waitForUI("New installs"); err != nil {
 		return err
 	}
-	if err := waitFor(focused, "000 Test 1"); err != nil {
+	if err := waitFor(focused, "000 Test 2"); err != nil {
 		return err
 	}
+	if err := capture("recent"); err != nil {
+		return err
+	}
+	for _, step := range []struct{ key, focus string }{
+		{"DPAD_RIGHT", "000 Test 1"},
+		{"BACK", "000 Test 2"},
+		{"DPAD_LEFT", "000 Test 1"},
+	} {
+		if err := press(step.key); err != nil {
+			return err
+		}
+		if err := waitFor(focused, step.focus); err != nil {
+			return err
+		}
+	}
+	fmt.Println("Recent order and return to dock passed")
 	if _, err := adb("uninstall", fixtures[1]); err != nil {
 		return err
 	}

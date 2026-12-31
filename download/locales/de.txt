@@ -1,5 +1,5 @@
 Android TV Launcher mit animierter Wüste
-Kostenloser Open-Source-Launcher für Android TV und Google TV. Favoriten, Ordner und Sandwalk-Kurzbefehle in einem transparenten Dock vor wanderndem Sand und einer Sonnenfinsternis. Ohne Werbung und Konto.
+Kostenloser Open-Source-Launcher für Android TV und Google TV. Blättere am Wüstenhorizont durch Favoriten, öffne zuletzt verwendete Apps oder starte eine App mit zwei Pfeiltasten in Sandwalk. Ohne Werbung und Konto.
 APK herunterladen
 Installation
 Entwicklung
@@ -9,7 +9,7 @@ Auf dem Fernseher installieren
 Gib secondmoon.pages.dev/SecondMoon.apk in einen TV-Downloader ein oder übertrage die signierte Datei per USB. Öffne die APK im Dateimanager. Erlaube bei Bedarf die Installation aus dieser Quelle und bestätige den Vorgang.
 Öffne Second Moon über die App-Liste oder lege es im Kontrollzentrum bzw. in den Einstellungen optional als Standard-Startbildschirm fest, inklusive integriertem Wiederherstellungsmodus. Zum Entfernen wählst du in Android TV Apps, Second Moon und Deinstallieren.
 Mit der Fernbedienung navigieren
-Mit links und rechts wechselst du zwischen Apps. OK startet die App, oben öffnet das Kontrollzentrum und Einstellungen, und unten im Dock startet die zweistufigen Sandwalk-Kurzbefehle. Zurück schließt das aktuelle Panel. Die Oberfläche unterstützt Englisch, Französisch, Spanisch, Deutsch, Italienisch und Niederländisch.
+Links und Rechts bewegen dich im Orbit-Dock. OK öffnet die App. Hoch wählt Startbildschirm. Links führt zu Zuletzt, nochmals Links zur Suche. Rechts vom Startbildschirm liegen die Einstellungen. Mit Unten im Dock richtest du Sandwalk ein. Zurück führt zum vorherigen Bildschirm.
 Verwalte Favoriten, Ordner, Suche, Sortierung und optionale Sideload-Apps per Steuerkreuz. Schütze ausgewählte Apps, Layout oder Einstellungen mit einer lokalen PIN und erstelle oder importiere lokale Backups ohne Zugangsdaten.
 Wie bewegt sich die Wüste?
 Android zeichnet Sandkörner, Dunst und Lichtreflexe über ein lokales Panorama, optional mit eigenen Hintergrundbildern sowie Tag- und Nachtthemen. Aktiviere den OLED-Ruhemodus oder schalte Bewegung aus für ein ruhiges Bild.
@@ -20,4 +20,4 @@ Bauen und mitarbeiten
 Verwende JDK 21, Kotlin und Android SDK 36. Der folgende Befehl erzeugt eine separat signierte Entwicklungs-APK. Nutze ein Testgerät. Der Kotlin-Code trennt App-Erkennung, Steuerung, Sandwalk, Backups, Wiederherstellung und Updates.
 Diese öffentliche Vorschau enthält den Funktionsumfang von v0.9 vor der finalen Prüfung auf realen Fernsehern für v1.0.0. Nenne bei Fehlern das TV-Modell, die Android-Version und die Tastenfolge.
 Quellcode
-Projektplan
+Fernbedienung

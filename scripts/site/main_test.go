@@ -88,6 +88,9 @@ func TestBuildSite(t *testing.T) {
 			t.Fatalf("missing page for %s: %v", l.code, err)
 		}
 		html := string(data)
+		if !strings.Contains(html, "README.md#remote-controls") {
+			t.Fatalf("page %s missing remote guide", l.code)
+		}
 		if !strings.Contains(html, wantHash) || !strings.Contains(html, meta.VersionName) {
 			t.Fatalf("page %s missing metadata", l.code)
 		}

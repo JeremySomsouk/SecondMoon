@@ -140,4 +140,12 @@ jobs:
           go build -o "$RUNNER_TEMP/test-tv" ./scripts/test-tv
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do kill -0 "$EMULATOR_PID" || exit 1; sleep 2; done' || { tail -100 "$RUNNER_TEMP/boot.log"; exit 1; }
           adb shell input keyevent KEYCODE_WAKEUP
-          "$RUNNER_TEMP/test-tv"
+          SECOND_MOON_TV_SCREENSHOTS="$RUNNER_TEMP/tv-screens" "$RUNNER_TEMP/test-tv"
+      - name: Save disposable TV screenshots for design review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-screens
+          path: ${{ runner.temp }}/tv-screens/*.png
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,5 +1,5 @@
 Lanceur Android TV avec désert animé
-Un lanceur libre et gratuit pour Android TV et Google TV. Retrouvez vos favoris, dossiers et raccourcis Sandwalk sur un dock translucide devant une éclipse et des dunes animées. Sans pub ni compte.
+Un lanceur libre et gratuit pour Android TV et Google TV. Parcourez vos favoris le long des dunes, retrouvez les applis récentes ou lancez une appli avec deux flèches dans Sandwalk. Sans pub ni compte.
 Télécharger l’APK
 Installation
 Guide technique
@@ -9,7 +9,7 @@ Installer sur le téléviseur
 Saisissez secondmoon.pages.dev/SecondMoon.apk dans un outil de téléchargement sur la TV ou transférez le fichier signé par USB. Ouvrez l’APK dans un gestionnaire de fichiers. Si Android le demande, autorisez cette source, puis confirmez l’installation.
 Ouvrez Second Moon depuis vos applications, ou choisissez-le en accueil par défaut dans le Centre de contrôle ou les paramètres si Android le permet, avec un écran de récupération intégré. Pour le supprimer, ouvrez Paramètres, Applications, Second Moon et Désinstaller.
 Utiliser la télécommande
-Naviguez avec gauche et droite. Appuyez sur OK pour lancer, sur Haut pour le Centre de contrôle et les paramètres, ou sur Bas depuis le dock pour les raccourcis Sandwalk en deux touches. Retour ferme le panneau. L’interface est disponible en anglais, français, espagnol, allemand, italien et néerlandais.
+Gauche et Droite parcourent le dock Orbit. OK ouvre une appli. Haut sélectionne Applis de l’accueil. Allez à gauche pour Récentes, encore à gauche pour Rechercher ou à droite depuis Applis de l’accueil pour Paramètres. Bas depuis le dock configure Sandwalk. Retour revient à l’écran précédent.
 Gérez favoris, dossiers, recherche, tri et applications installées manuellement à la télécommande. Protégez certaines apps, la disposition ou les paramètres par un code PIN local, et sauvegardez ou restaurez vos réglages localement sans exporter les identifiants.
 Comment le désert prend-il vie ?
 Android dessine les grains de sable, la brume et les reflets sur un panorama local, avec fonds personnalisés et thèmes jour/nuit en option. Activez la veille OLED ou la désactivation du mouvement pour un écran fixe.
@@ -20,4 +20,4 @@ Compiler et contribuer
 Utilisez JDK 21, Kotlin et le SDK Android 36. La commande ci-dessous crée un APK de développement avec une clé distincte. Utilisez un appareil de test. Le code Kotlin sépare catalogue, interface, Sandwalk, sauvegardes, récupération et mises à jour.
 Cet aperçu public inclut les fonctionnalités v0.9 en attendant la validation finale sur téléviseurs physiques pour la v1.0.0. Pour signaler un problème, précisez le modèle, la version Android et les touches utilisées.
 Code source
-Feuille de route
+Guide de la télécommande

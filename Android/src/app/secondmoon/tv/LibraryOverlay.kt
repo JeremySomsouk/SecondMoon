@@ -1,5 +1,6 @@
 package app.secondmoon.tv
 
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
@@ -18,6 +20,8 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+
+internal enum class LibraryEntry { ALL, RECENT, SEARCH }
 
 internal class LibraryOverlay(
     private val context: Context,
@@ -93,6 +97,9 @@ internal class LibraryOverlay(
 
     private var catalog = emptyList<TvApp>()
     private var layout = LayoutState()
+    private var entry = LibraryEntry.ALL
+    private var choosingAction = false
+    private var lastAllSelection: String? = null
     private var activeFilter = LibraryFilter.ALL
     private var activeFolderId: String? = null
     private var searchOpen = false
@@ -155,6 +162,7 @@ internal class LibraryOverlay(
         })
         searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                hideKeyboard()
                 focusGridOrEmpty()
                 true
             } else {
@@ -169,6 +177,7 @@ internal class LibraryOverlay(
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    hideKeyboard()
                     focusGridOrEmpty()
                     true
                 }
@@ -211,18 +220,63 @@ internal class LibraryOverlay(
         }
     }
 
-    fun open(catalog: List<TvApp>, layout: LayoutState, initialFolderId: String? = null) {
+    fun open(
+        catalog: List<TvApp>,
+        layout: LayoutState,
+        initialFolderId: String? = null,
+        entry: LibraryEntry = LibraryEntry.ALL
+    ) {
         this.catalog = catalog
         this.layout = layout
-        if (initialFolderId != null && layout.folders.any { it.id == initialFolderId }) {
-            activeFolderId = initialFolderId
-        } else if (activeFolderId != null && layout.folders.none { it.id == activeFolderId }) {
-            activeFolderId = null
-        }
-        if (!layout.showGamesCategory && activeFilter == LibraryFilter.GAMES) {
-            activeFilter = LibraryFilter.ALL
-        }
+        this.entry = entry
+        activeFolderId = initialFolderId?.takeIf { id -> layout.folders.any { it.id == id } }
+        activeFilter = if (entry == LibraryEntry.RECENT) LibraryFilter.RECENTLY_LAUNCHED else LibraryFilter.ALL
+        selectedId = if (entry == LibraryEntry.ALL) lastAllSelection else null
+        lastFilterFocusIndex = 0
         rootView.visibility = View.VISIBLE
+        if (entry == LibraryEntry.SEARCH) {
+            focusSearch()
+        } else {
+            renderFilters()
+            renderGrid(requestFocusOnFirst = true)
+        }
+    }
+
+    private fun hideKeyboard() {
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(searchInput.windowToken, 0)
+    }
+
+    fun focusSearch() {
+        choosingAction = false
+        searchOpen = true
+        searchInput.visibility = View.VISIBLE
+        renderFilters()
+        renderGrid(requestFocusOnFirst = false)
+        searchInput.requestFocus()
+        searchInput.post {
+            if (isOpen() && searchInput.isFocused) {
+                context.getSystemService(InputMethodManager::class.java)?.showSoftInput(searchInput, 0)
+            }
+        }
+    }
+
+    private fun clearSearch() {
+        if (searchOpen) hideKeyboard()
+        searchOpen = false
+        suppressTextWatcher = true
+        searchQuery = ""
+        searchInput.setText("")
+        suppressTextWatcher = false
+        searchInput.visibility = View.GONE
+    }
+
+    private fun showCategory(filter: LibraryFilter, folder: String? = null) {
+        clearSearch()
+        entry = LibraryEntry.ALL
+        choosingAction = false
+        activeFilter = filter
+        activeFolderId = folder
+        selectedId = if (filter == LibraryFilter.ALL && folder == null) lastAllSelection else null
         renderFilters()
         renderGrid(requestFocusOnFirst = true)
     }
@@ -246,12 +300,8 @@ internal class LibraryOverlay(
 
     fun close() {
         cancelMoveInternal()
-        searchOpen = false
-        suppressTextWatcher = true
-        searchQuery = ""
-        searchInput.setText("")
-        suppressTextWatcher = false
-        searchInput.visibility = View.GONE
+        choosingAction = false
+        clearSearch()
         rootView.visibility = View.GONE
         onClose()
     }
@@ -265,20 +315,20 @@ internal class LibraryOverlay(
             if (snapshot != null) onMoveCancel(snapshot)
             return true
         }
-        if (searchOpen || searchQuery.isNotEmpty()) {
-            searchOpen = false
-            suppressTextWatcher = true
-            searchQuery = ""
-            searchInput.setText("")
-            suppressTextWatcher = false
-            searchInput.visibility = View.GONE
+        if (choosingAction) {
+            choosingAction = false
+            updateHeaderHint()
+            return true
+        }
+        if (searchOpen && entry != LibraryEntry.SEARCH) {
+            clearSearch()
+            renderFilters()
             renderGrid(requestFocusOnFirst = true)
             return true
         }
-        if (activeFolderId != null) {
-            activeFolderId = null
-            renderFilters()
-            renderGrid(requestFocusOnFirst = true)
+        if (activeFolderId != null || (entry == LibraryEntry.ALL && activeFilter != LibraryFilter.ALL)) {
+            lastFilterFocusIndex = 0
+            showCategory(LibraryFilter.ALL)
             return true
         }
         close()
@@ -340,6 +390,8 @@ internal class LibraryOverlay(
                 setOnClickListener {
                     if (movingAppId == null) {
                         lastFilterFocusIndex = chipIndex
+                        choosingAction = false
+                        updateHeaderHint()
                         onClick()
                     }
                 }
@@ -372,73 +424,59 @@ internal class LibraryOverlay(
             })
         }
 
-        fun restoreChipFocus() {
-            filterControls.getOrNull(lastFilterFocusIndex.coerceIn(0, filterControls.lastIndex.coerceAtLeast(0)))?.requestFocus()
+        fun filterChip(filter: LibraryFilter) {
+            val selected = activeFolderId == null && activeFilter == filter
+            if (selected && entry == LibraryEntry.RECENT && !searchOpen) {
+                lastFilterFocusIndex = filterControls.size
+            }
+            addChip(context.label(filter), selected) { showCategory(filter) }
         }
 
-        addChip(context.getString(R.string.library_filter_all), activeFolderId == null && activeFilter == LibraryFilter.ALL) {
-            activeFolderId = null
-            activeFilter = LibraryFilter.ALL
-            renderFilters()
-            renderGrid(requestFocusOnFirst = false)
-            restoreChipFocus()
+        filterChip(LibraryFilter.ALL)
+        filterChip(LibraryFilter.RECENTLY_LAUNCHED)
+        val searchLabel = context.getString(if (searchOpen) R.string.library_search_clear else R.string.library_search)
+        addChip(searchLabel, searchOpen) {
+            if (searchOpen) {
+                entry = LibraryEntry.ALL
+                clearSearch()
+                renderFilters()
+                renderGrid(requestFocusOnFirst = true)
+            } else {
+                focusSearch()
+            }
+        }
+        addChip(context.getString(R.string.app_action_menu_title), false) {
+            choosingAction = displayedApps.isNotEmpty()
+            updateHeaderHint()
+            focusGridOrEmpty()
         }
         addChip(context.getString(R.string.home_apps), false, onChooseHomeApps)
-        addChip(context.getString(R.string.library_filter_recent), activeFolderId == null && activeFilter == LibraryFilter.RECENTLY_INSTALLED) {
-            activeFolderId = null
-            activeFilter = LibraryFilter.RECENTLY_INSTALLED
-            renderFilters()
-            renderGrid(requestFocusOnFirst = false)
-            restoreChipFocus()
-        }
-        if (currentLayout.showGamesCategory) {
-            addChip(context.getString(R.string.library_filter_games), activeFolderId == null && activeFilter == LibraryFilter.GAMES) {
-                activeFolderId = null
-                activeFilter = LibraryFilter.GAMES
-                renderFilters()
-                renderGrid(requestFocusOnFirst = false)
-                restoreChipFocus()
-            }
-        }
-        for (folder in currentLayout.folders) {
-            addChip(folder.name, activeFolderId == folder.id) {
-                activeFolderId = folder.id
-                renderFilters()
-                renderGrid(requestFocusOnFirst = false)
-                restoreChipFocus()
-            }
-        }
-
-        val searchLabel = context.getString(if (searchOpen) R.string.library_search_active else R.string.library_search)
-        addChip(searchLabel, searchOpen) {
-            searchOpen = !searchOpen
-            searchInput.visibility = if (searchOpen) View.VISIBLE else View.GONE
-            if (searchOpen) {
-                renderFilters()
-                searchInput.requestFocus()
-            } else {
-                suppressTextWatcher = true
-                searchQuery = ""
-                searchInput.setText("")
-                suppressTextWatcher = false
-                renderFilters()
-                renderGrid(requestFocusOnFirst = false)
-                restoreChipFocus()
-            }
-        }
+        filterChip(LibraryFilter.RECENTLY_INSTALLED)
+        if (currentLayout.showGamesCategory) filterChip(LibraryFilter.GAMES)
 
         val currentFolder = activeFolderId?.let { id -> currentLayout.folders.firstOrNull { it.id == id } }
         val activeSort = currentFolder?.sortMode ?: currentLayout.allAppsSort
-        if (activeFolderId != null || activeFilter != LibraryFilter.RECENTLY_INSTALLED) {
+        if (activeFolderId != null || activeFilter == LibraryFilter.ALL || activeFilter == LibraryFilter.GAMES) {
             addChip(context.getString(R.string.library_sort_prefix, context.label(activeSort)), false) {
                 if (layoutLocked) {
                     android.widget.Toast.makeText(context, R.string.library_layout_locked_toast, android.widget.Toast.LENGTH_SHORT).show()
                 } else {
-                    onChangeSort(activeFolderId, activeSort.next())
+                    val modes = SortMode.entries
+                    AlertDialog.Builder(context)
+                        .setTitle(R.string.library_sort_title)
+                        .setSingleChoiceItems(modes.map { context.label(it) }.toTypedArray(), modes.indexOf(activeSort)) { dialog, index ->
+                            dialog.dismiss()
+                            onChangeSort(activeFolderId, modes[index])
+                        }
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .show()
                 }
             }
         }
 
+        for (folder in currentLayout.folders) {
+            addChip(folder.name, activeFolderId == folder.id) { showCategory(LibraryFilter.ALL, folder.id) }
+        }
         addChip(context.getString(R.string.library_add_folder), false) {
             if (layoutLocked) {
                 android.widget.Toast.makeText(context, R.string.library_layout_locked_toast, android.widget.Toast.LENGTH_SHORT).show()
@@ -472,6 +510,7 @@ internal class LibraryOverlay(
         grid.columnCount = cols
 
         if (filtered.isEmpty()) {
+            choosingAction = false
             gridScroll.visibility = View.GONE
             emptyState.visibility = View.VISIBLE
             renderEmptyState(currentLayout)
@@ -494,7 +533,16 @@ internal class LibraryOverlay(
             GridDensity.COMPACT -> context.dp(82)
         }
 
-        val surface = if (activeFolderId != null) AppSurface.FOLDER else AppSurface.ALL_APPS
+        val surface = when {
+            activeFolderId != null -> AppSurface.FOLDER
+            activeFilter != LibraryFilter.ALL || searchOpen -> AppSurface.FILTERED
+            else -> AppSurface.ALL_APPS
+        }
+        fun options(app: TvApp) {
+            choosingAction = false
+            updateHeaderHint()
+            onAppLongPress(app, surface, activeFolderId)
+        }
         for ((index, app) in filtered.withIndex()) {
             val a11yLabel = context.appTileAccessibilityLabel(app, locked = app.id in lockedAppIds)
             val tile = AppTile(context, app, glassStyle, accessibilityLabel = a11yLabel).apply {
@@ -503,6 +551,7 @@ internal class LibraryOverlay(
                     highlight(focused, motion)
                     if (focused) {
                         selectedId = app.id
+                        if (surface == AppSurface.ALL_APPS) lastAllSelection = app.id
                         updateHeaderHint()
                     }
                 }
@@ -512,16 +561,20 @@ internal class LibraryOverlay(
                     ) {
                         suppressNextClick = false
                     }
+                    if (keyCode == KeyEvent.KEYCODE_MENU) {
+                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && movingAppId == null) options(app)
+                        return@setOnKeyListener true
+                    }
                     if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     if (movingAppId != null) {
                         return@setOnKeyListener handleMoveKey(keyCode, cols)
                     }
-                    handleGridNavigation(keyCode, index, filtered.size, cols)
+                    handleGridNavigation(keyCode, index, filtered.size, cols, cellHeight + 2 * margin)
                 }
                 setOnLongClickListener {
                     suppressNextClick = true
                     if (movingAppId == null) {
-                        onAppLongPress(app, surface, activeFolderId)
+                        options(app)
                     }
                     true
                 }
@@ -532,6 +585,8 @@ internal class LibraryOverlay(
                     }
                     if (movingAppId != null) {
                         commitMove()
+                    } else if (choosingAction) {
+                        options(app)
                     } else {
                         onLaunchApp(app)
                     }
@@ -554,13 +609,20 @@ internal class LibraryOverlay(
         }
     }
 
-    private fun handleGridNavigation(keyCode: Int, index: Int, total: Int, cols: Int): Boolean {
+    private fun handleGridNavigation(keyCode: Int, index: Int, total: Int, cols: Int, rowHeight: Int): Boolean {
         val row = index / cols
         val col = index % cols
         val lastRow = (total - 1) / cols
         val towardPrev = if (isRtl()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
         val towardNext = if (isRtl()) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         return when (keyCode) {
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN,
+            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                val up = keyCode == KeyEvent.KEYCODE_CHANNEL_UP || keyCode == KeyEvent.KEYCODE_PAGE_UP
+                val rows = (gridScroll.height / rowHeight).coerceAtLeast(1)
+                tileViews[pageTarget(index, total, cols, if (up) -rows else rows)].requestFocus()
+                true
+            }
             towardPrev -> {
                 if (col > 0) tileViews[index - 1].requestFocus()
                 true
@@ -624,6 +686,7 @@ internal class LibraryOverlay(
             searchQuery.isNotBlank() -> context.getString(R.string.library_empty_no_match, searchQuery)
             activeFolderId != null -> context.getString(R.string.library_empty_folder)
             allHidden -> context.getString(R.string.library_empty_all_hidden)
+            activeFilter == LibraryFilter.RECENTLY_LAUNCHED -> context.getString(R.string.library_empty_recent)
             activeFilter == LibraryFilter.GAMES -> context.getString(R.string.library_empty_no_games)
             else -> context.getString(R.string.library_empty_default)
         }
@@ -679,12 +742,8 @@ internal class LibraryOverlay(
             }
             searchQuery.isNotBlank() -> {
                 addButton(context.getString(R.string.library_search_clear)) {
-                    searchOpen = false
-                    suppressTextWatcher = true
-                    searchQuery = ""
-                    searchInput.setText("")
-                    suppressTextWatcher = false
-                    searchInput.visibility = View.GONE
+                    clearSearch()
+                    entry = LibraryEntry.ALL
                     renderFilters()
                     renderGrid(requestFocusOnFirst = true)
                 }
@@ -693,12 +752,8 @@ internal class LibraryOverlay(
                 addButton(context.getString(R.string.library_restore_hidden)) { onRestoreHidden() }
                 addButton(context.getString(R.string.dock_settings)) { onOpenSettings() }
             }
-            activeFolderId != null -> {
-                addButton(context.getString(R.string.library_back_to_all)) {
-                    activeFolderId = null
-                    renderFilters()
-                    renderGrid(requestFocusOnFirst = true)
-                }
+            activeFolderId != null || activeFilter != LibraryFilter.ALL -> {
+                addButton(context.getString(R.string.library_back_to_all)) { showCategory(LibraryFilter.ALL) }
             }
             else -> {
                 addButton(context.getString(R.string.library_refresh_apps)) { onRefreshCatalog() }
@@ -733,7 +788,8 @@ internal class LibraryOverlay(
             currentFolder != null -> currentFolder.name
             else -> context.label(activeFilter)
         }
-        hintView.text = context.getString(R.string.library_hint_default)
+        hintView.text = context.getString(if (choosingAction) R.string.library_hint_actions else R.string.library_hint_default)
+        hintView.setTextColor(if (choosingAction) glassStyle.accent.underline else 0xd0ffe4c4.toInt())
     }
 
     private fun focusFilterBar(): Boolean {

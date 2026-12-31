@@ -12,6 +12,7 @@ import android.widget.Toast
 internal enum class AppSurface {
     DOCK,
     ALL_APPS,
+    FILTERED,
     FOLDER,
     MANAGE
 }
@@ -282,19 +283,24 @@ internal object AppActions {
         catalog: List<TvApp>,
         callbacks: AppActionCallbacks
     ) {
-        val byId = catalog.associateBy { it.id }
-        val targets = layout.pinnedApps
-        val labels = targets.map { id ->
-            val app = byId[id]
-            app?.let { CatalogLogic.effectiveLabel(it.entry, layout.customLabels) }
-                ?: layout.customLabels[id]
-                ?: id.substringBefore('/')
-        }.toTypedArray()
+        val targets = layout.resolvedDock(catalog.map { it.entry })
+        val canGrow = layout.dockCapacity < LayoutState.MAX_DOCK_CAPACITY
+        val labels = buildList {
+            if (canGrow) add(activity.getString(R.string.dock_grow))
+            for (target in targets) {
+                val name = CatalogLogic.effectiveLabel(target, layout.customLabels)
+                add(activity.getString(R.string.dock_full_replace, name))
+            }
+        }
         AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.app_action_dock_full_replace_title, newDisplayName))
-            .setItems(labels) { _, index ->
-                val targetId = targets[index]
-                callbacks.onUpdateLayout { it.replacePin(targetId, newApp.id) }
+            .setTitle(activity.getString(R.string.app_action_pin) + " · " + newDisplayName)
+            .setItems(labels.toTypedArray()) { _, index ->
+                if (canGrow && index == 0) {
+                    callbacks.onUpdateLayout { it.expandAndPin(newApp.id, catalog.map { app -> app.entry }) }
+                } else {
+                    val target = targets[if (canGrow) index - 1 else index]
+                    callbacks.onUpdateLayout { it.replacePin(target.id, newApp.id) }
+                }
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()

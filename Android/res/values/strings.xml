@@ -66,7 +66,7 @@
     <string name="library_back_to_all">Back to All</string>
     <string name="library_refresh_apps">Refresh apps</string>
     <string name="library_restore_hidden">Restore hidden apps</string>
-    <string name="library_hint_default">Hold OK for actions · Back to close</string>
+    <string name="library_hint_default">↑ Filters and actions · Hold OK for options</string>
     <string name="library_hint_moving">D-pad to move · OK to save · Back to cancel</string>
     <string name="library_moving_title">Moving %1$s</string>
     <string name="library_layout_locked_toast">Layout is locked. Unlock in Settings → Privacy.</string>
@@ -499,8 +499,8 @@
     <string name="home_apps_count">Home apps   ·   %1$d of %2$d</string>
     <string name="home_apps_help">OK adds or removes an app. Pick in display order. Move right to save or press Back to cancel.</string>
     <string name="home_apps_full">Remove an app to make room.</string>
-    <string name="home_hint">↑  Home apps &amp; settings     ·     Hold OK for options     ·     ↓  Sandwalk</string>
-    <string name="home_hint_setup">↑  Home apps &amp; settings     ·     ↓  Set up Sandwalk shortcuts</string>
+    <string name="home_hint">↑ Search, recent apps and settings     ·     Hold OK for options     ·     ↓ Sandwalk</string>
+    <string name="home_hint_setup">↑ Home controls     ·     Hold OK for options     ·     ↓ Set up Sandwalk shortcuts</string>
     <string name="home_welcome">Welcome to Second Moon</string>
     <string name="home_offer">Open Second Moon when you press Home on your remote? Choose Second Moon on the next screen. You can also do this later in Settings → Default Home.</string>
     <string name="home_later">Not now</string>
@@ -510,4 +510,12 @@
     <string name="sandwalk_instructions">From the Home row, press ↓ to open Sandwalk. Then press %1$s to launch %2$s.</string>
     <string name="sandwalk_save_enable">Save and enable</string>
     <string name="sandwalk_try">Try the two directions now without opening the app?</string>
+
+    <!-- Remote navigation -->
+    <string name="library_filter_installed">New installs</string>
+    <string name="library_empty_recent">Apps you open with Second Moon will appear here.</string>
+    <string name="library_sort_title">Sort apps</string>
+    <string name="library_hint_actions">Select an app for options · Back cancels</string>
+    <string name="home_shortcut">↓ Sandwalk   ·   %1$s   %2$s</string>
+    <string name="dock_grow">Add a space and keep all apps</string>
 </resources>
