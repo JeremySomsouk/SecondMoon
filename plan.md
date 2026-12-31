@@ -200,9 +200,9 @@ Follow the [v0.6 Default Home and recovery guide](docs/default-home-and-recovery
 
 ### v0.9 · Performance, OLED protection and hardware tests
 
-- [ ] Run the [verification matrix](#verification) on real hardware and emulators. Record tested models, firmware, limitations and measurements. Test Bluetooth remote sleep and reconnection during a move, PIN prompt and incomplete Sandwalk route.
-- [ ] Offer an optional idle scene that fades the clock, dock and focus indicators. Respect Android Ambient Mode and sleep settings. Pause rendering when obscured or asleep. Wake to the previous focus without activating the selected app.
-- [ ] Exercise low memory, process death, extended idle, offline startup, corrupt settings and a failed update. Check that recovery remains usable and a second launch does not repeat a pending action.
+- [ ] Run the [verification matrix](#verification) on real hardware and emulators. Record tested models, firmware, limitations and measurements. Test Bluetooth remote sleep and reconnection during a move, PIN prompt and incomplete Sandwalk route. *(Android 14 TV emulator benchmarks and matrix recorded in [docs/verification-v0.9.md](docs/verification-v0.9.md); physical TV, 4K, API 26, and Bluetooth remote tests pending before v1.0.0.)*
+- [x] Offer an optional idle scene that fades the clock, dock and focus indicators. Respect Android Ambient Mode and sleep settings. Pause rendering when obscured or asleep. Wake to the previous focus without activating the selected app. *(Implemented in v0.9a and verified with 202 JVM assertions plus Android 14 TV emulator sleep/static/idle checks in [docs/verification-v0.9.md](docs/verification-v0.9.md); physical OLED/Ambient Mode check pending before v1.0.0.)*
+- [x] Exercise low memory, process death, extended idle, offline startup, corrupt settings and a failed update. Check that recovery remains usable and a second launch does not repeat a pending action. *(Covered by JVM resilience suite in `IdleTest.kt` and live `am kill` / `RecoveryActivity` checks on Android 14 TV emulator in [docs/verification-v0.9.md](docs/verification-v0.9.md); real low-memory hardware soak pending before v1.0.0.)*
 
 **Pass when** the physical TV and low-memory device respond reliably after wake, reconnect and restart. Resolve focus loss, unintended launches, sustained memory growth and unexplained performance regressions before release.
 
