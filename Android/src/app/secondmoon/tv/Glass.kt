@@ -2,21 +2,48 @@ package app.secondmoon.tv
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.*
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 
-internal fun Context.dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
+data class GlassStyle(
+    val glassOpacityPercent: Int = AppearanceState.DEFAULT_GLASS_OPACITY_PERCENT,
+    val accent: AccentColor = AccentColor.AMBER,
+    val focusIntensity: FocusIntensity = FocusIntensity.STANDARD,
+    val showLabels: Boolean = true
+)
 
-internal fun Context.glass(radius: Int, focused: Boolean = false) =
-    GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        if (focused) intArrayOf(0xfffde3bb.toInt(), 0xffeab476.toInt())
-        else intArrayOf(0x66cc9977, 0x98372219.toInt(), 0xa6231713.toInt())).apply {
+internal fun Context.dp(n: Int) = (n * resources.displayMetrics.density + 0.5f).toInt()
+
+private fun scaleAlpha(color: Int, opacityPercent: Int): Int {
+    val baseAlpha = (color ushr 24) and 0xff
+    val scaled = (baseAlpha * (opacityPercent.coerceIn(20, 95) / 65f)).toInt().coerceIn(20, 245)
+    return (color and 0x00ffffff) or (scaled shl 24)
+}
+
+internal fun Context.glass(radius: Int, focused: Boolean = false, style: GlassStyle = GlassStyle()) =
+    GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        if (focused) {
+            intArrayOf(style.accent.focusedTop, style.accent.focusedBottom)
+        } else {
+            intArrayOf(
+                scaleAlpha(0x66cc9977, style.glassOpacityPercent),
+                scaleAlpha(0x98372219.toInt(), style.glassOpacityPercent),
+                scaleAlpha(0xa6231713.toInt(), style.glassOpacityPercent)
+            )
+        }
+    ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(if (focused) dp(2) else 1, if (focused) Color.WHITE else 0x67ffe0c4)
+        setStroke(
+            if (focused) dp(style.focusIntensity.strokeDp.coerceAtMost(3)) else 1,
+            if (focused) Color.WHITE else 0x67ffe0c4
+        )
     }
 
 internal fun Context.caption(label: String, size: Float) = TextView(this).apply {
@@ -24,45 +51,85 @@ internal fun Context.caption(label: String, size: Float) = TextView(this).apply 
     textSize = size
     setTextColor(0xffffefdc.toInt())
     setSingleLine()
+    ellipsize = TextUtils.TruncateAt.END
     setShadowLayer(5f, 0f, 2f, 0x99000000.toInt())
 }
 
-internal fun Context.control(label: String, action: () -> Unit) = caption(label, 14f).apply {
-    isFocusable = true
-    gravity = android.view.Gravity.CENTER
-    setPadding(dp(16), 0, dp(16), 0)
-    background = glass(23)
-    setOnClickListener { action() }
-    setOnFocusChangeListener { _, active ->
-        background = glass(23, active)
-        setTextColor(if (active) 0xff281508.toInt() else 0xffffefdc.toInt())
+internal fun Context.control(label: String, style: GlassStyle = GlassStyle(), action: () -> Unit) =
+    caption(label, 14f).apply {
+        isFocusable = true
+        gravity = Gravity.CENTER
+        setPadding(dp(16), 0, dp(16), 0)
+        background = glass(23, focused = false, style = style)
+        setOnClickListener { action() }
+        setOnFocusChangeListener { _, active ->
+            background = glass(23, focused = active, style = style)
+            setTextColor(if (active) style.accent.focusedText else 0xffffefdc.toInt())
+        }
     }
-}
 
-internal class AppTile(context: Context, app: TvApp) : FrameLayout(context) {
+internal class AppTile(
+    context: Context,
+    app: TvApp,
+    private var style: GlassStyle = GlassStyle()
+) : FrameLayout(context) {
+    private val underlineView = View(context).apply {
+        visibility = View.INVISIBLE
+        background = GradientDrawable().apply {
+            cornerRadius = context.dp(2).toFloat()
+            setColor(style.accent.underline)
+        }
+    }
+
     init {
         isFocusable = true
         isClickable = true
         contentDescription = app.name
         clipToOutline = true
-        background = context.glass(11)
+        background = context.glass(11, focused = false, style = style)
         val content = if (app.image != null) {
             ImageView(context).apply {
                 setImageBitmap(app.image)
                 scaleType = if (app.banner) ImageView.ScaleType.FIT_XY else ImageView.ScaleType.FIT_CENTER
                 if (!app.banner) setPadding(0, context.dp(12), 0, context.dp(12))
             }
-        } else context.caption(app.name, 14f).apply { gravity = android.view.Gravity.CENTER }
+        } else {
+            context.caption(app.name, 14f).apply {
+                gravity = Gravity.CENTER
+                setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
+            }
+        }
         content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(content, LayoutParams(-1, -1))
+        underlineView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        addView(
+            underlineView,
+            LayoutParams(context.dp(42), context.dp(style.focusIntensity.underlineHeightDp), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = context.dp(3)
+            }
+        )
+    }
+
+    fun applyStyle(nextStyle: GlassStyle) {
+        style = nextStyle
+        background = context.glass(11, focused = false, style = style)
+        underlineView.background = GradientDrawable().apply {
+            cornerRadius = context.dp(2).toFloat()
+            setColor(style.accent.underline)
+        }
+        (underlineView.layoutParams as? LayoutParams)?.let { params ->
+            params.height = context.dp(style.focusIntensity.underlineHeightDp)
+            underlineView.layoutParams = params
+        }
     }
 
     fun highlight(selected: Boolean, motion: Boolean) {
         foreground = if (selected) GradientDrawable().apply {
             cornerRadius = context.dp(11).toFloat()
-            setStroke(context.dp(3), 0xffffb853.toInt())
+            setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
         } else null
-        val scale = if (selected) 1.07f else 1f
+        underlineView.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+        val scale = if (selected) style.focusIntensity.scale else 1f
         animate().cancel()
         if (motion && ValueAnimator.areAnimatorsEnabled()) {
             animate().scaleX(scale).scaleY(scale).setDuration(125).start()
