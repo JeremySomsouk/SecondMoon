@@ -3,6 +3,8 @@ package app.secondmoon.tv
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -118,13 +120,27 @@ internal class AppTile(
     accessibilityLabel: String = app.name,
     labelIcon: Boolean = false,
 ) : FrameLayout(context) {
+    // Continue the edges of non-TV banners into the margins without cropping the logo.
+    private val backdrop = app.image?.takeIf {
+        app.banner && it.config != Bitmap.Config.HARDWARE && kotlin.math.abs(it.width * 9 - it.height * 16) > 16
+    }?.let { image ->
+        val x = image.width - 1
+        val y = image.height - 1
+        val horizontal = image.width * 9 < image.height * 16
+        val start = image.getPixel(0, 0)
+        val end = image.getPixel(x, y)
+        if (Color.alpha(start) < 240 || Color.alpha(end) < 240) null else GradientDrawable(
+            if (horizontal) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(start, end)
+        ).apply { cornerRadius = context.dp(16).toFloat() }
+    }
     private var selectedVisual = false
     private val underlineDrawable = GradientDrawable().apply {
         cornerRadius = context.dp(2).toFloat()
         setColor(style.accent.underline)
     }
     private val focusRingDrawable = GradientDrawable().apply {
-        cornerRadius = context.dp(11).toFloat()
+        cornerRadius = context.dp(16).toFloat()
         setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
     }
     private val underlineView = View(context).apply {
@@ -137,11 +153,14 @@ internal class AppTile(
         isClickable = true
         contentDescription = accessibilityLabel
         clipToOutline = true
-        background = context.glass(11, focused = false, style = style)
+        background = backdrop ?: context.glass(16, focused = false, style = style)
         val showName = labelIcon && app.image != null && !app.banner
         val content = if (app.image != null) {
             ImageView(context).apply {
-                setImageBitmap(app.image)
+                setImageDrawable(BitmapDrawable(resources, app.image).apply {
+                    setFilterBitmap(true)
+                    setAntiAlias(true)
+                })
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 if (showName) setPadding(0, context.dp(7), 0, context.dp(3))
                 else if (!app.banner) setPadding(0, context.dp(12), 0, context.dp(12))
@@ -179,7 +198,7 @@ internal class AppTile(
 
     fun applyStyle(nextStyle: GlassStyle) {
         style = nextStyle
-        background = context.glass(11, focused = false, style = style)
+        background = backdrop ?: context.glass(16, focused = false, style = style)
         underlineDrawable.setColor(style.accent.underline)
         focusRingDrawable.setStroke(context.dp(style.focusIntensity.strokeDp), style.accent.focusStroke)
         (underlineView.layoutParams as? LayoutParams)?.let { params ->

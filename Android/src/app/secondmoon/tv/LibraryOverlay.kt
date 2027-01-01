@@ -535,14 +535,12 @@ internal class LibraryOverlay(
         emptyState.visibility = View.GONE
         gridScroll.visibility = View.VISIBLE
 
-        val usableWidth = (context.resources.displayMetrics.widthPixels - context.dp(96 + 8)).coerceAtLeast(context.dp(500))
+        val viewport = gridScroll.width.takeIf { it > 0 }
+            ?: (context.resources.displayMetrics.widthPixels - context.dp(48) * 2)
+        val usableWidth = viewport - grid.paddingLeft - grid.paddingRight
         val margin = context.dp(7)
-        val cellWidth = (usableWidth / cols) - margin * 2
-        val cellHeight = when (currentLayout.gridDensity) {
-            GridDensity.COMFORTABLE -> context.dp(116)
-            GridDensity.STANDARD -> context.dp(96)
-            GridDensity.COMPACT -> context.dp(82)
-        }
+        val cellWidth = (usableWidth / cols - margin * 2).coerceAtLeast(1)
+        val cellHeight = ((cellWidth * 9 + 8) / 16).coerceAtLeast(1)
 
         rowHeight = cellHeight + 2 * margin
         tileWidth = cellWidth

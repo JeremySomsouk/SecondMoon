@@ -4,7 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
+import android.graphics.Path
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -39,7 +39,7 @@ internal class SandwalkOverlay(
         // Keep physical compass positions fixed in right-to-left locales.
         layoutDirection = View.LAYOUT_DIRECTION_LTR
         contentDescription = context.getString(R.string.sandwalk_a11y_root)
-        setBackgroundColor(0xd9090503.toInt())
+        setBackgroundColor(0xd00c1020.toInt())
     }
 
     private val compassFrame = FrameLayout(context).apply {
@@ -93,7 +93,7 @@ internal class SandwalkOverlay(
         setPadding(context.dp(14), context.dp(5), context.dp(14), context.dp(5))
         setShadowLayer(4f, 0f, 1f, Color.BLACK)
         background = GradientDrawable().apply {
-            cornerRadius = context.dp(14).toFloat()
+            cornerRadius = context.dp(56).toFloat()
             setColor(0xb80e0805.toInt())
         }
     }
@@ -117,7 +117,7 @@ internal class SandwalkOverlay(
 
     init {
         val dm = context.resources.displayMetrics
-        val compassW = (dm.widthPixels - context.dp(112)).coerceIn(context.dp(540), context.dp(920))
+        val compassW = (dm.widthPixels - context.dp(112)).coerceIn(context.dp(540), context.dp(800))
         val compassH = (dm.heightPixels - context.dp(148)).coerceIn(context.dp(360), context.dp(520))
 
         compassFrame.addView(trailView, FrameLayout.LayoutParams(-1, -1))
@@ -135,8 +135,8 @@ internal class SandwalkOverlay(
         moonHub.addView(hubText, FrameLayout.LayoutParams(-1, -1))
         compassFrame.addView(moonHub, FrameLayout.LayoutParams(hubSize, hubSize, Gravity.CENTER))
 
-        val armW = context.dp(224)
-        val armMinH = context.dp(92)
+        val armW = minOf(context.dp(212), compassW / 2 - context.dp(104))
+        val armMinH = context.dp(78)
         val sideMargin = context.dp(12)
 
         for (dir in SandwalkDirection.entries) {
@@ -194,8 +194,7 @@ internal class SandwalkOverlay(
         motion = enabled
         if (!enabled) {
             cancelTrailAnimation()
-            trailProgress = 1f
-            trailView.invalidate()
+            setTransition(1f)
         }
     }
 
@@ -203,7 +202,7 @@ internal class SandwalkOverlay(
         glassStyle = style
         moonHub.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(0xe61c120d.toInt())
+            setColor(0xfa1a192a.toInt())
             setStroke(context.dp(2), style.accent.underline)
         }
         for (arm in arms.values) {
@@ -227,7 +226,7 @@ internal class SandwalkOverlay(
         session = next
         practiceRoute = suggested.takeIf { practice }
         rootView.visibility = View.VISIBLE
-        render(animateTrail = false)
+        render(animateTrail = true)
         rootView.requestFocus()
         announce(localizedMapAnnouncement(practice))
         return true
@@ -244,7 +243,7 @@ internal class SandwalkOverlay(
         session = next
         return when (action) {
             SandwalkAction.ReturnedToMap -> {
-                render(animateTrail = false)
+                render(animateTrail = true)
                 announce(localizedMapAnnouncement(session.practiceMode))
                 true
             }
@@ -425,19 +424,45 @@ internal class SandwalkOverlay(
             startTrailAnimation()
         } else {
             cancelTrailAnimation()
-            trailProgress = 1f
-            trailView.invalidate()
+            setTransition(1f)
         }
+    }
+
+    private fun setTransition(progress: Float) {
+        trailProgress = progress
+        val remaining = 1f - progress
+        val pulse = 4f * progress * remaining
+        moonHub.scaleX = 1f + .045f * pulse
+        moonHub.scaleY = moonHub.scaleX
+        val selected = session.second ?: session.first
+        for ((dir, arm) in arms) {
+            val view = arm.container
+            val offset = context.dp(18) * remaining
+            view.translationX = when (dir) {
+                SandwalkDirection.LEFT -> offset
+                SandwalkDirection.RIGHT -> -offset
+                else -> 0f
+            }
+            view.translationY = when (dir) {
+                SandwalkDirection.UP -> offset
+                SandwalkDirection.DOWN -> -offset
+                else -> 0f
+            }
+            view.alpha = 1f - remaining * .42f
+            view.scaleX = if (dir == selected) 1f + .05f * pulse else 1f - .06f * remaining
+            view.scaleY = view.scaleX
+        }
+        trailView.invalidate()
     }
 
     private fun startTrailAnimation() {
         cancelTrailAnimation()
         trailProgress = 0f
         trailAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 180L
+            duration = 290L
+            interpolator = android.view.animation.DecelerateInterpolator()
             addUpdateListener { anim ->
-                trailProgress = anim.animatedValue as Float
-                trailView.invalidate()
+                setTransition(anim.animatedValue as Float)
             }
             start()
         }
@@ -452,15 +477,15 @@ internal class SandwalkOverlay(
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             if (highlighted) {
-                intArrayOf(0xeb3b2416.toInt(), 0xf024150e.toInt())
+                intArrayOf(0xff604137.toInt(), 0xff322637.toInt())
             } else {
-                intArrayOf(0xdc1d130e.toInt(), 0xe6120c09.toInt())
+                intArrayOf(0xf52c293d.toInt(), 0xf5171928.toInt())
             }
         ).apply {
-            cornerRadius = context.dp(14).toFloat()
+            cornerRadius = context.dp(56).toFloat()
             setStroke(
                 context.dp(if (highlighted) 2 else 1),
-                if (highlighted) glassStyle.accent.focusStroke else 0x70ffe0c4
+                if (highlighted) glassStyle.accent.focusStroke else 0x36ffe0c4
             )
         }
     }
@@ -479,7 +504,7 @@ internal class SandwalkOverlay(
         }
         val body = TextView(context).apply {
             text = context.getString(R.string.sandwalk_empty_slot)
-            textSize = 13f
+            textSize = 14f
             setTextColor(0xffffefdc.toInt())
             gravity = Gravity.CENTER
             maxLines = 2
@@ -493,7 +518,7 @@ internal class SandwalkOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
+            setPadding(context.dp(22), context.dp(8), context.dp(22), context.dp(8))
             background = normalBg
             addView(header, LinearLayout.LayoutParams(-1, -2))
             addView(body, LinearLayout.LayoutParams(-1, -2).apply {
@@ -613,9 +638,8 @@ internal class SandwalkOverlay(
     private inner class TrailView(context: Context) : View(context) {
         private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = context.dp(2).toFloat()
-            color = 0x55ffe0c4
-            pathEffect = DashPathEffect(floatArrayOf(context.dp(6).toFloat(), context.dp(6).toFloat()), 0f)
+            strokeWidth = resources.displayMetrics.density
+            color = 0x46ffe0c4
         }
 
         private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -631,8 +655,9 @@ internal class SandwalkOverlay(
         }
 
         private val haloRadiusPx = context.dp(88).toFloat()
-        private val verticalInsetPx = context.dp(92).toFloat()
-        private val horizontalInsetPx = context.dp(220).toFloat()
+        private val orbit = Path()
+        private val bead = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val unit = resources.displayMetrics.density
         private var cx = 0f
         private var cy = 0f
         private val anchorX = FloatArray(SandwalkDirection.entries.size)
@@ -642,6 +667,12 @@ internal class SandwalkOverlay(
             super.onSizeChanged(w, h, oldw, oldh)
             cx = w / 2f
             cy = h / 2f
+            val verticalInsetPx = context.dp(82).toFloat()
+            val horizontalInsetPx = minOf(context.dp(220).toFloat(), cx - context.dp(96))
+            val dx = minOf(context.dp(212).toFloat(), cx - context.dp(104)) / 2 + context.dp(12)
+            val dy = context.dp(45).toFloat()
+            orbit.reset()
+            orbit.addOval(dx, dy, w - dx, h - dy, Path.Direction.CW)
             anchorX[SandwalkDirection.UP.ordinal] = cx
             anchorY[SandwalkDirection.UP.ordinal] = verticalInsetPx
             anchorX[SandwalkDirection.DOWN.ordinal] = cx
@@ -658,26 +689,28 @@ internal class SandwalkOverlay(
             activePaint.color = (accent and 0x00ffffff) or (0xdc shl 24)
             haloPaint.color = (accent and 0x00ffffff) or (0x24 shl 24)
 
-            canvas.drawCircle(cx, cy, haloRadiusPx, haloPaint)
-
+            val pulse = 4f * trailProgress * (1f - trailProgress)
+            canvas.drawCircle(cx, cy, haloRadiusPx + unit * 10f * pulse, haloPaint)
+            canvas.drawCircle(cx, cy, haloRadiusPx + unit * 10f * pulse, guidePaint)
+            canvas.drawPath(orbit, guidePaint)
+            bead.color = accent
             for (i in anchorX.indices) {
-                canvas.drawLine(cx, cy, anchorX[i], anchorY[i], guidePaint)
-            }
-
-            val first = session.first
-            val second = session.second
-            if (first != null) {
-                val fx = anchorX[first.ordinal]
-                val fy = anchorY[first.ordinal]
-                val p1 = if (second == null) trailProgress else 1f
-                canvas.drawLine(cx, cy, cx + (fx - cx) * p1, cy + (fy - cy) * p1, activePaint)
-                if (second != null) {
-                    val sx = anchorX[second.ordinal]
-                    val sy = anchorY[second.ordinal]
-                    val mx = cx + (sx - cx) * trailProgress
-                    val my = cy + (sy - cy) * trailProgress
-                    canvas.drawLine(cx, cy, mx, my, activePaint)
-                }
+                val dx = anchorX[i] - cx
+                val dy = anchorY[i] - cy
+                val distance = kotlin.math.abs(dx) + kotlin.math.abs(dy)
+                if (distance <= 0f) continue
+                // Start outside the opaque hub so even a short vertical move is visible.
+                val start = (unit * 72f / distance).coerceAtMost(1f)
+                val x = cx + dx * start
+                val y = cy + dy * start
+                canvas.drawLine(x, y, anchorX[i], anchorY[i], guidePaint)
+                val current = (session.second ?: session.first)?.ordinal == i
+                val visited = session.first?.ordinal == i
+                val progress = if (current || session.first == null) trailProgress else 1f
+                val endX = x + (anchorX[i] - x) * progress
+                val endY = y + (anchorY[i] - y) * progress
+                if (current || visited) canvas.drawLine(x, y, endX, endY, activePaint)
+                if (progress < 1f) canvas.drawCircle(endX, endY, unit * 4f, bead)
             }
         }
     }

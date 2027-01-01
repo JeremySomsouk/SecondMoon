@@ -22,7 +22,7 @@ import kotlin.random.Random
  * Eclipse, Blue Hour, Solar Storm, Midnight, and Dawn.
  *
  * Uses VSync-aligned Choreographer pacing (30 FPS via every-other-frame decimation),
- * caches the 4 static cubic-bezier dune layers into an offscreen bitmap per theme,
+ * reuses four Bézier paths rasterized at the current surface resolution,
  * and stops all redraws when motion is disabled or the view is obscured/unfocused.
  */
 internal class DesertScene(context: Context) : View(context) {
@@ -55,7 +55,7 @@ internal class DesertScene(context: Context) : View(context) {
     private val starRadius = FloatArray(STAR_COUNT)
     private val starPhase = FloatArray(STAR_COUNT)
 
-    private val skyPaint = Paint()
+    private val skyPaint = Paint(Paint.DITHER_FLAG)
     private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -66,15 +66,13 @@ internal class DesertScene(context: Context) : View(context) {
     }
     private val sandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xfff5f0e6.toInt() }
-    private val hazePaint = Paint()
+    private val hazePaint = Paint(Paint.DITHER_FLAG)
 
     private val farPath = Path()
     private val midPath = Path()
     private val nearPath = Path()
     private val ridgePath = Path()
 
-    private var dunesBitmap: Bitmap? = null
-    private var dunesBitmapTheme: SceneTheme? = null
 
     private var currentTheme = SceneTheme.ECLIPSE
     private var panorama: Bitmap? = null
@@ -132,7 +130,6 @@ internal class DesertScene(context: Context) : View(context) {
         updatePanorama()
         palette = PALETTES.getValue(theme)
         rebuildShaders()
-        invalidateDunesCache()
         invalidate()
     }
 
@@ -140,7 +137,6 @@ internal class DesertScene(context: Context) : View(context) {
         if (localWallpaperActive == active && wallpaperPending == pending) return
         wallpaperPending = pending
         localWallpaperActive = active
-        if (active) invalidateDunesCache()
         updatePanorama()
         invalidate()
     }
@@ -175,7 +171,6 @@ internal class DesertScene(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         stopLoop()
         panorama = null
-        invalidateDunesCache()
         super.onDetachedFromWindow()
     }
 
@@ -211,34 +206,6 @@ internal class DesertScene(context: Context) : View(context) {
         }
     }
 
-    private fun invalidateDunesCache() {
-        dunesBitmap?.recycle()
-        dunesBitmap = null
-        dunesBitmapTheme = null
-    }
-
-    private fun ensureDunesBitmap(): Bitmap {
-        val existing = dunesBitmap
-        if (existing != null && !existing.isRecycled && dunesBitmapTheme == currentTheme) {
-            return existing
-        }
-        existing?.recycle()
-        val bmp = Bitmap.createBitmap(DESIGN_WIDTH, DUNES_HEIGHT, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.translate(0f, -DUNES_TOP.toFloat())
-        dunePaint.color = palette.farDune
-        c.drawPath(farPath, dunePaint)
-        dunePaint.color = palette.midDune
-        c.drawPath(midPath, dunePaint)
-        highlightPaint.color = palette.ridgeHighlight
-        c.drawPath(ridgePath, highlightPaint)
-        dunePaint.color = palette.nearDune
-        c.drawPath(nearPath, dunePaint)
-        dunesBitmap = bmp
-        dunesBitmapTheme = currentTheme
-        return bmp
-    }
-
     // Keep the procedural eclipse as a fast first frame and a low-memory fallback.
     private fun wantsPanorama() = isAttachedToWindow &&
         needsPanorama(currentTheme, localWallpaperActive, wallpaperPending)
@@ -258,7 +225,6 @@ internal class DesertScene(context: Context) : View(context) {
                 loadingPanorama = false
                 if (!wantsPanorama()) return@post
                 panorama = image
-                if (currentTheme == SceneTheme.ECLIPSE) invalidateDunesCache()
                 invalidate()
             }
         }
@@ -376,8 +342,14 @@ internal class DesertScene(context: Context) : View(context) {
             rimPaint.alpha = 255
         }
 
-        // Cached static layered desert dunes.
-        canvas.drawBitmap(ensureDunesBitmap(), 0f, DUNES_TOP.toFloat(), null)
+        dunePaint.color = palette.farDune
+        canvas.drawPath(farPath, dunePaint)
+        dunePaint.color = palette.midDune
+        canvas.drawPath(midPath, dunePaint)
+        highlightPaint.color = palette.ridgeHighlight
+        canvas.drawPath(ridgePath, highlightPaint)
+        dunePaint.color = palette.nearDune
+        canvas.drawPath(nearPath, dunePaint)
     }
 
     private fun drawGlow(canvas: Canvas, x: Float, y: Float, w: Float, h: Float, opacity: Int) {
@@ -446,9 +418,6 @@ internal class DesertScene(context: Context) : View(context) {
         (color and 0x00ffffff) or ((alpha and 0xff) shl 24)
 
     companion object {
-        private const val DESIGN_WIDTH = 960
-        private const val DUNES_TOP = 260
-        private const val DUNES_HEIGHT = 540 - DUNES_TOP
         private const val GRAIN_COUNT = 176
         private const val STAR_COUNT = 64
 
