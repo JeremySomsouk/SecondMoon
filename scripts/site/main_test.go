@@ -46,6 +46,7 @@ func TestCheckReleaseVersion(t *testing.T) {
 		{name: "0.9.0", code: "9"},
 		{name: "0.9.1", code: "10"},
 		{name: "0.10.0", code: "10"},
+		{name: "0.10.1", code: "11"},
 		{name: "1.0.0", code: "11"},
 	} {
 		rel := []byte(`<manifest xmlns:android="http://schemas.android.com/apk/res/android"

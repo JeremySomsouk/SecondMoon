@@ -2,9 +2,15 @@
 
 A free, open-source Android TV and Google TV launcher. Your apps follow the curve of a desert horizon. Each tap brings another favorite into focus. No accounts, ads, autoplay or sponsored rows.
 
-**Android TV 8.0+ · GPL-3.0 · v0.10.0 public preview**
+**Android TV 8.0+ · GPL-3.0 · v0.10.1 public preview**
 
 [Remote controls](#remote-controls) · [Build from source](#build-from-source) · [Developer guide](#developer-guide) · [Device verification](docs/verification-v0.9.md)
+
+## Changes in v0.10.1
+
+- The dock and library center TV artwork and keep its original proportions. Sandwalk now animates the route as you press the arrows.
+- Five redesigned landscapes render at the TV surface resolution. Preview scenes and photos before applying them, or choose a different background on each return to Home.
+- Install the signed update over your existing installation to keep your dock, shortcuts and preferences. Random rotation is opt-in.
 
 ## Which version is this?
 
