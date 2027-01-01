@@ -79,7 +79,8 @@ internal object WallpaperPreview {
         val image = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val scene = if (scenes) DesertScene(activity) else null
         frame.addView(scene ?: image, -1, -1)
-        scene?.animateWind(state.motionEnabled)
+        // A still frame keeps the picker idle between key presses, even on slow TV GPUs.
+        scene?.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         frame.addView(View(activity).apply {
             setBackgroundColor(Color.argb(state.dimmingPercent * 255 / 100, 0, 0, 0))
         }, -1, -1)
@@ -160,7 +161,6 @@ internal object WallpaperPreview {
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.setOnDismissListener {
             generation.incrementAndGet()
-            scene?.animateWind(false)
             image.setImageDrawable(null)
         }
         dialog.show()
