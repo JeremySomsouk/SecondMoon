@@ -264,6 +264,14 @@ func renderPage(l langInfo, release releaseMeta, srcDir string) (string, error) 
 <aside>Android TV 8+ &nbsp; · &nbsp; %d KiB</aside></div>
 <a href="/secondmoon.jpg"><img width="1920" height="1080" src="/secondmoon.webp" alt="%s"></a>
 </article><nav class="langs">%s</nav>
+<div class="gallery" aria-label="Screenshots">
+<a href="/home-apps.webp"><img width="1920" height="1080" loading="lazy" src="/home-apps.webp" alt="Home apps picker"></a>
+<a href="/recent.webp"><img width="1920" height="1080" loading="lazy" src="/recent.webp" alt="Recent apps and library filters"></a>
+<a href="/preview-blue-hour.webp"><img width="1920" height="1080" loading="lazy" src="/preview-blue-hour.webp" alt="Blue Hour scene preview"></a>
+<a href="/preview-solar-storm.webp"><img width="1920" height="1080" loading="lazy" src="/preview-solar-storm.webp" alt="Solar Storm scene preview"></a>
+<a href="/preview-midnight.webp"><img width="1920" height="1080" loading="lazy" src="/preview-midnight.webp" alt="Midnight scene preview"></a>
+<a href="/preview-dawn.webp"><img width="1920" height="1080" loading="lazy" src="/preview-dawn.webp" alt="Dawn scene preview"></a>
+</div>
 %s
 <section><h2>SHA-256</h2><div><code>%s</code>
 <p><a href="/latest.json">latest.json</a> · <a href="/llms.txt">llms.txt</a></p></div></section>
@@ -329,7 +337,18 @@ func build(dest, apkPath, manifestFile, srcDir string) error {
 	if err := copyFile(apkPath, filepath.Join(dest, "SecondMoon.apk")); err != nil {
 		return err
 	}
-	for _, name := range []string{"_headers", "styles.css", "secondmoon.webp", "secondmoon.jpg"} {
+	for _, name := range []string{
+		"_headers",
+		"styles.css",
+		"secondmoon.webp",
+		"secondmoon.jpg",
+		"home-apps.webp",
+		"recent.webp",
+		"preview-blue-hour.webp",
+		"preview-solar-storm.webp",
+		"preview-midnight.webp",
+		"preview-dawn.webp",
+	} {
 		if err := copyFile(filepath.Join(srcDir, name), filepath.Join(dest, name)); err != nil {
 			return err
 		}

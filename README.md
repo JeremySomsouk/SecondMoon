@@ -1,14 +1,47 @@
-# Second Moon for Android TV
+<div align="center">
 
-A free, open-source Android TV and Google TV launcher. Your apps follow the curve of a desert horizon. Each tap brings another favorite into focus. No accounts, ads, autoplay or sponsored rows.
+# Second Moon
 
-**Android TV 8.0+ · GPL-3.0 · v0.10.0 public preview**
+**A free, open-source Android TV and Google TV launcher.**
 
-[Remote controls](#remote-controls) · [Build from source](#build-from-source) · [Developer guide](#developer-guide) · [Device verification](docs/verification-v0.9.md)
+Your apps follow the curve of a desert horizon. No accounts, ads, autoplay, or sponsored rows.
 
-## Which version is this?
+[![Version](https://img.shields.io/badge/release-v0.10.1-ffcb89?style=for-the-badge&labelColor=1c1410&logo=androidtv&logoColor=ffcb89)](https://secondmoon.pages.dev/)
+[![Download](https://img.shields.io/badge/download-APK-e8a769?style=for-the-badge&labelColor=1c1410&logo=android&logoColor=e8a769)](https://secondmoon.pages.dev/SecondMoon.apk)
+[![License](https://img.shields.io/badge/license-GPL--3.0-c88a55?style=for-the-badge&labelColor=1c1410)](LICENSE)
 
-These instructions cover the current source, including the new Orbit dock. The [public preview](https://secondmoon.pages.dev/) may differ until the next release. To try the changes on a test TV, [build a development APK](#build-from-source).
+![Android TV](https://img.shields.io/badge/Android_TV-8.0+-3ddc84?style=flat-square&logo=androidtv&logoColor=white&labelColor=1c1410)
+![Google TV](https://img.shields.io/badge/Google_TV-supported-ffcb89?style=flat-square&logo=googletv&logoColor=white&labelColor=1c1410)
+![Kotlin](https://img.shields.io/badge/UI-Kotlin_native-a97bff?style=flat-square&logo=kotlin&logoColor=white&labelColor=1c1410)
+![Locales](https://img.shields.io/badge/languages-6_locales-e8a769?style=flat-square&labelColor=1c1410)
+![Ads](https://img.shields.io/badge/ads_%26_telemetry-none-6e5a4d?style=flat-square&labelColor=1c1410)
+
+[**⬇ Download APK**](https://secondmoon.pages.dev/SecondMoon.apk) &nbsp;·&nbsp; [**Website**](https://secondmoon.pages.dev/) &nbsp;·&nbsp; [**Screenshots**](#screenshots) &nbsp;·&nbsp; [**Remote controls**](#remote-controls) &nbsp;·&nbsp; [**Build from source**](#build-from-source) &nbsp;·&nbsp; [**Device verification**](docs/verification-v0.9.md)
+
+<sub>Website: [English](https://secondmoon.pages.dev/) · [Français](https://secondmoon.pages.dev/fr/) · [Español](https://secondmoon.pages.dev/es/) · [Deutsch](https://secondmoon.pages.dev/de/) · [Italiano](https://secondmoon.pages.dev/it/) · [Nederlands](https://secondmoon.pages.dev/nl/)</sub>
+
+<br />
+
+<img src="docs/screenshots/home-tv.webp" alt="Second Moon Home screen with the live Eclipse landscape and Orbit dock" width="100%" />
+
+</div>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/home-apps-tv.webp" alt="Home apps picker" /><br /><sub><b>Home apps</b> — pick and reorder up to ten favorites with a live preview</sub></td>
+    <td width="50%"><img src="docs/screenshots/recent-tv.webp" alt="Recent apps and library filters" /><br /><sub><b>Recent & library</b> — quick filters, folders, search, and D-pad sorting</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/preview-blue-hour.webp" alt="Blue Hour scene preview" /><br /><sub><b>Blue Hour</b> — live crescent ridge preview before applying</sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-solar-storm.webp" alt="Solar Storm scene preview" /><br /><sub><b>Solar Storm</b> — warm banded sun over desert dunes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/preview-midnight.webp" alt="Midnight scene preview" /><br /><sub><b>Midnight</b> — ringed moon under deep indigo skies</sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-dawn.webp" alt="Dawn scene preview" /><br /><sub><b>Dawn</b> — soft horizon glow and drifting dunes</sub></td>
+  </tr>
+</table>
 
 ## Set up your Home screen
 
@@ -42,7 +75,7 @@ Start with an app selected on Home. The top strip shows **Search**, **Recent**, 
 
 ## Personalize and recover
 
-- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Turn off motion for instant focus changes and a still background.
+- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Use Up/Down in the preview list for themes and saved photos. OK applies the highlighted option, Back cancels. New images are previewed before import. Choose **Wallpaper rotation → Random on every opening** to shuffle the five scenes or your selected local image collection without immediate repeats. Turning rotation off restores your saved scene or day/night schedule. Turn off motion for instant focus changes and a still background.
 - **Privacy** protects individual apps, layout changes and settings with a PIN. Local backup and restore includes a preview of missing apps or images and excludes PIN credentials.
 - **OLED idle** fades the interface and restores focus on wake. Android still controls sleep and Ambient Mode.
 - **Default Home** and [recovery](docs/default-home-and-recovery.md) let you return to your original launcher. Switch back before uninstalling Second Moon.
@@ -82,7 +115,7 @@ The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondm
 | `IdleModel.kt`, `IdleController.kt` | OLED idle fade state machine, render pausing, and safe wake without launching |
 | `AppUpdater.kt` | Background update checks, cached downloads, signature/digest verification, and Android installer handoff |
 
-To change the theme, start with the bundled panorama and `DesertScene.kt`. Keep app identity and launch targets independent of the selected artwork. To change discovery, work in `AppCatalog.kt` and preserve component identity when labels collide. Keep disk, network, and package queries off the input path.
+To change the five animated landscapes, start with `DesertScene.kt`. Keep app identity and launch targets independent of the selected artwork. To change discovery, work in `AppCatalog.kt` and preserve component identity when labels collide. Keep disk, network, and package queries off the input path.
 
 ### Automated tests and TV smoke test
 
@@ -142,6 +175,6 @@ For `v1.0.0`, complete physical hardware verification, test a release-key upgrad
 
 Include the TV model or emulator image, Android version, remote sequence, expected result, and observed behavior when reporting a problem. Keep screenshots free of account information.
 
-Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The desert panorama was AI-generated for this project. The motion is rendered on the device.
+Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The five landscapes and their motion are rendered on the device.
 
 [GNU General Public License v3.0](LICENSE)

@@ -7,6 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import java.io.File
@@ -44,6 +45,9 @@ internal class AppCatalog(context: Context) {
     private val cacheBudgetBytes = (Runtime.getRuntime().maxMemory() / 16L)
         .toInt()
         .coerceIn(8 * 1024 * 1024, 24 * 1024 * 1024)
+
+    private val preferredWidth = context.dp(256).coerceIn(320, 512)
+    private var artworkLimit = 320
 
     private val images = object : LruCache<ComponentName, CachedArtwork>(cacheBudgetBytes) {
         override fun sizeOf(key: ComponentName, value: CachedArtwork): Int =
@@ -103,15 +107,25 @@ internal class AppCatalog(context: Context) {
             includeSideloaded = includeSideloaded,
             selfPackage = self,
         )
+        // The live catalog retains images even after LRU eviction. Budget for every entry.
+        val bytesPerBanner = preferredWidth * (preferredWidth * 9 / 16) * 4
+        val limit = if (orderedEntries.size <= cacheBudgetBytes / bytesPerBanner) preferredWidth else 320
+        synchronized(lock) {
+            if (limit != artworkLimit) {
+                images.evictAll()
+                customImages.evictAll()
+                artworkLimit = limit
+            }
+        }
         return orderedEntries.map { entry ->
             val resolve = resolveById[entry.id]
             val component = ComponentName(entry.packageName, entry.className)
             val customPath = customArtwork[entry.id]
-            val customBitmap = if (!customPath.isNullOrBlank()) loadCustomArtwork(component, customPath) else null
+            val customBitmap = if (!customPath.isNullOrBlank()) loadCustomArtwork(component, customPath, limit) else null
             val artwork = if (customBitmap != null) {
                 CachedArtwork(customBitmap, isBanner = true)
             } else if (resolve != null) {
-                loadSystemArtwork(component, resolve)
+                loadSystemArtwork(component, resolve, limit)
             } else {
                 null
             }
@@ -172,14 +186,14 @@ internal class AppCatalog(context: Context) {
         return installTime
     }
 
-    private fun loadSystemArtwork(component: ComponentName, result: ResolveInfo): CachedArtwork? {
+    private fun loadSystemArtwork(component: ComponentName, result: ResolveInfo, limit: Int): CachedArtwork? {
         synchronized(lock) {
             images.get(component)?.let { return it }
         }
         val decoded = runCatching {
             val banner = result.activityInfo?.loadBanner(manager)
             val drawable = banner ?: result.loadIcon(manager)
-            CachedArtwork(thumbnail(drawable, banner != null), banner != null)
+            CachedArtwork(thumbnail(drawable, banner != null, limit), banner != null)
         }.getOrNull() ?: return null
         synchronized(lock) {
             images.put(component, decoded)
@@ -187,7 +201,7 @@ internal class AppCatalog(context: Context) {
         return decoded
     }
 
-    private fun loadCustomArtwork(component: ComponentName, path: String): Bitmap? {
+    private fun loadCustomArtwork(component: ComponentName, path: String, limit: Int): Bitmap? {
         synchronized(lock) {
             customImages.get(component)?.let { cached ->
                 if (cached.path == path) return cached.bitmap
@@ -198,15 +212,19 @@ internal class AppCatalog(context: Context) {
             synchronized(lock) { customImages.remove(component) }
             return null
         }
-        val decoded = BitmapDecoder.decodeSampledFile(file, maxWidth = 320, maxHeight = 180) ?: return null
+        val decoded = BitmapDecoder.decodeSampledFile(file, maxWidth = limit, maxHeight = limit * 9 / 16) ?: return null
         synchronized(lock) {
             customImages.put(component, CachedCustomArtwork(path, decoded))
         }
         return decoded
     }
 
-    private fun thumbnail(icon: Drawable, wide: Boolean): Bitmap {
-        val (w, h) = artworkSize(icon.intrinsicWidth, icon.intrinsicHeight, wide)
+    private fun thumbnail(icon: Drawable, wide: Boolean, limit: Int): Bitmap {
+        // Keep small raster sources at their real pixel size. Scale only once, in the tile.
+        val source = (icon as? BitmapDrawable)?.bitmap
+        val (w, h) = artworkSize(source?.width ?: icon.intrinsicWidth, source?.height ?: icon.intrinsicHeight, wide, limit)
+        if (source != null && source.width <= w && source.height <= h) return source
+        if (icon is BitmapDrawable) icon.setFilterBitmap(true)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val original = icon.copyBounds()
         try {

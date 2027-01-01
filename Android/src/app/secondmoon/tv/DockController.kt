@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 
 internal class DockController(
@@ -70,7 +71,7 @@ internal class DockController(
     private var draftLayout: LayoutState? = null
     private var suppressNextClick = false
     private val allAppsFocusRing = GradientDrawable().apply {
-        cornerRadius = context.dp(11).toFloat()
+        cornerRadius = context.dp(16).toFloat()
         setStroke(context.dp(glassStyle.focusIntensity.strokeDp), glassStyle.accent.focusStroke)
     }
 
@@ -93,7 +94,7 @@ internal class DockController(
             if (view is AppTile) {
                 view.applyStyle(style)
             } else if (id == ALL_APPS_ID) {
-                view.background = context.glass(11, focused = false, style = style)
+                view.background = context.glass(16, focused = false, style = style)
                 if (view.isFocused) {
                     view.foreground = allAppsFocusRing
                     view.scaleX = style.focusIntensity.scale
@@ -258,18 +259,13 @@ internal class DockController(
             isClickable = true
             contentDescription = allAppsLabel
             clipToOutline = true
-            background = context.glass(11, focused = false, style = glassStyle)
-            val label = context.caption(allAppsLabel, 14f).apply {
-                setCompoundDrawablesWithIntrinsicBounds(0, R.drawable.apps_grid, 0, 0)
-                compoundDrawablePadding = context.dp(6)
-                setSingleLine(false)
-                maxLines = 2
-                gravity = Gravity.CENTER
-                setPadding(context.dp(8), context.dp(4), context.dp(8), context.dp(4))
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            addView(label, FrameLayout.LayoutParams(-1, -1))
+            background = context.glass(16, focused = false, style = glassStyle)
+            // The dock caption already names this action.
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.apps_grid)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(context.dp(38), context.dp(38), Gravity.CENTER))
             setOnFocusChangeListener { _, focused ->
                 foreground = if (focused) allAppsFocusRing else null
                 val scale = if (focused) glassStyle.focusIntensity.scale else 1f

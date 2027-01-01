@@ -130,7 +130,7 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           avdmanager create avd --force --device tv_1080p -n testTV -k "system-images;android-34;android-tv;x86"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx testTV
-          "$ANDROID_HOME/emulator/emulator" -avd testTV -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/boot.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd testTV -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/boot.log" 2>&1 &
           export EMULATOR_PID=$!
           trap 'adb emu kill || true' EXIT
           # Overlap offline APK and Go smoke-test builds with emulator boot.
@@ -140,7 +140,12 @@ jobs:
           go build -o "$RUNNER_TEMP/test-tv" ./scripts/test-tv
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do kill -0 "$EMULATOR_PID" || exit 1; sleep 2; done' || { tail -100 "$RUNNER_TEMP/boot.log"; exit 1; }
           adb shell input keyevent KEYCODE_WAKEUP
-          SECOND_MOON_TV_SCREENSHOTS="$RUNNER_TEMP/tv-screens" "$RUNNER_TEMP/test-tv"
+          if ! SECOND_MOON_TV_SCREENSHOTS="$RUNNER_TEMP/tv-screens" "$RUNNER_TEMP/test-tv"; then
+            adb logcat -b crash -d -t 80 || true
+            adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+            tail -30 "$RUNNER_TEMP/boot.log"
+            exit 1
+          fi
       - name: Save disposable TV screenshots for design review
         if: always()
         uses: actions/upload-artifact@v4

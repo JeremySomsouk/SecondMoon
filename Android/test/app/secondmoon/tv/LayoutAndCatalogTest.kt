@@ -91,9 +91,12 @@ fun main() {
     assertEquals(320 to 180, artworkSize(1920, 1080, true), "16:9 banner")
     assertEquals(180 to 180, artworkSize(512, 512, true), "Square banner stays square")
     assertEquals(320 to 80, artworkSize(800, 200, true), "Wide logo keeps its shape")
-    assertEquals(55 to 110, artworkSize(48, 96, false), "Portrait icon")
-    assertEquals(110 to 110, artworkSize(-1, -1, false), "Unknown icon dimensions")
+    assertEquals(90 to 180, artworkSize(48, 96, false), "Portrait icon")
+    assertEquals(180 to 180, artworkSize(-1, -1, false), "Unknown icon dimensions")
     assertEquals(320 to 1, artworkSize(Int.MAX_VALUE, 1, true), "Never create a zero-height bitmap")
+
+    assertEquals(512 to 288, artworkSize(1920, 1080, true, 512), "Large TV banner")
+    assertEquals(288 to 288, artworkSize(512, 512, false, 512), "High density icon")
 
     val selection = HomeSelection(initialLayout, duringUpgrade)
     assertEquals(dockDuringUpgrade.map { it.id }, selection.order, "Preview follows visible dock order")

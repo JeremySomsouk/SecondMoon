@@ -461,7 +461,91 @@ func runSmoke() error {
 		return err
 	}
 	fmt.Println("Focused removal and stock Home passed")
-	return nil
+
+	// Replace the signed APK in place. A fresh install would show onboarding
+	// and would not know which of the remaining fixtures launched most recently.
+	if _, err := adb("install", "-r", devAPKPath); err != nil {
+		return err
+	}
+	if _, err := adb("shell", "am", "start", "-W", "-n", launcherPkg+"/.MainActivity"); err != nil {
+		return err
+	}
+	if err := waitFor(foreground, launcherPkg); err != nil {
+		return err
+	}
+	if err := waitForUI("000 Test 0"); err != nil {
+		return err
+	}
+	for _, key := range []string{"DPAD_UP", "DPAD_LEFT", "DPAD_CENTER"} {
+		if err := press(key); err != nil {
+			return err
+		}
+	}
+	if err := waitForUI("New installs"); err != nil {
+		return err
+	}
+	if err := waitFor(focused, "000 Test 2"); err != nil {
+		return err
+	}
+	fmt.Println("In-place replacement preserved onboarding and recent apps")
+	return checkScenePreviews()
+}
+
+func checkScenePreviews() error {
+	for _, key := range []string{"BACK", "DPAD_UP", "DPAD_RIGHT", "DPAD_CENTER"} {
+		if err := press(key); err != nil {
+			return err
+		}
+	}
+	if err := waitForUI("Control Center"); err != nil {
+		return err
+	}
+	// The set of device controls varies between Android TV images.
+	for i := 0; i < 20; i++ {
+		label, err := focused()
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(label, "Second Moon settings") {
+			break
+		}
+		if i == 19 {
+			return fmt.Errorf("launcher settings not found, last focus %q", label)
+		}
+		if err := press("DPAD_DOWN"); err != nil {
+			return err
+		}
+	}
+	for _, step := range []struct{ key, marker string }{
+		{"DPAD_CENTER", "Appearance"},
+		{"DPAD_DOWN", "Appearance"},
+		{"DPAD_CENTER", "Theme scene: Eclipse"},
+		{"DPAD_CENTER", "Blue Hour"},
+	} {
+		if err := press(step.key); err != nil {
+			return err
+		}
+		if err := waitForUI(step.marker); err != nil {
+			return err
+		}
+	}
+	for i, name := range []string{"eclipse", "blue-hour", "solar-storm", "midnight", "dawn"} {
+		if i > 0 {
+			if err := press("DPAD_DOWN"); err != nil {
+				return err
+			}
+		}
+		if err := waitFor(focused, []string{"Eclipse", "Blue Hour", "Solar Storm", "Midnight", "Dawn"}[i]); err != nil {
+			return err
+		}
+		if err := capture("preview-" + name); err != nil {
+			return err
+		}
+	}
+	if err := press("DPAD_CENTER"); err != nil {
+		return err
+	}
+	return waitForUI("Theme scene: Dawn")
 }
 
 func main() {

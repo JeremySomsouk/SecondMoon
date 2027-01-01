@@ -18,6 +18,7 @@ import kotlin.math.roundToInt
  * and the accessibility node all stay attached to the same component.
  */
 internal class OrbitDock(context: Context) : FrameLayout(context) {
+    private val easing = android.view.animation.DecelerateInterpolator(1.6f)
     private val track = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var tint = GlassStyle().accent.underline
@@ -90,11 +91,11 @@ internal class OrbitDock(context: Context) : FrameLayout(context) {
             val distance = abs(offset)
             val x = width * when {
                 distance > 2f -> if (offset > 0) .64f else -.64f
-                childCount < Orbit.WINDOW -> offset * .224f
-                distance > 1f -> offset * .205f
-                else -> offset * .216f
+                childCount < Orbit.WINDOW -> offset * .211f
+                distance > 1f -> offset * .196f
+                else -> offset * .208f
             }
-            val y = context.dp(10) * offset.coerceIn(-2f, 2f) * offset.coerceIn(-2f, 2f)
+            val y = context.dp(8) * offset.coerceIn(-2f, 2f) * offset.coerceIn(-2f, 2f)
             val scale = when {
                 i == index -> 1f
                 distance > 1f -> .73f
@@ -111,7 +112,7 @@ internal class OrbitDock(context: Context) : FrameLayout(context) {
             // Never send a recycled edge card flying across the selected app.
             if (useMotion && abs(child.translationX - x) < width * .4f) {
                 child.animate().translationX(x).translationY(y).scaleX(scale).scaleY(scale)
-                    .alpha(opacity).setDuration(155L).start()
+                    .alpha(opacity).setDuration(210L).setInterpolator(easing).start()
             } else {
                 child.translationX = x
                 child.translationY = y

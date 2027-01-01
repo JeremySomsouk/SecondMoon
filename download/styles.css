@@ -23,6 +23,9 @@ p:last-child { margin-bottom: 0 }
 .download { display: inline-block; background: #ffcb89; color: #281608; padding: 13px 23px; margin-top: 10px; font-weight: 650; border-radius: 6px }
 aside { color: #c6b6a8; font-size: .82rem; margin-top: 12px }
 .langs { padding: .8rem 0; border-top: 1px solid #49372b }
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1.5rem 0 2.5rem }
+.gallery a { display: block }
+.gallery img { box-shadow: 0 8px 32px #00000055, 0 0 0 1px #ffcf9824 }
 [aria-current="page"] { color: white; text-decoration: underline }
 section { padding: 3rem 0; border-top: 1px solid #49372b; gap: 10%; align-items: flex-start }
 section > div { min-width: 0; max-width: 66ch }
@@ -36,4 +39,8 @@ footer { border-top: 1px solid #49372b; padding: 2rem 0 }
   article > a, h2 { width: 100% }
   h1 { font-size: clamp(2rem, 7vw, 2.9rem) }
   section { padding: 2rem 0 }
+  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem }
+}
+@media (max-width: 520px) {
+  .gallery { grid-template-columns: 1fr }
 }
