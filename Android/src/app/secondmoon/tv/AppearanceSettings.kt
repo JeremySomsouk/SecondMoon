@@ -52,13 +52,7 @@ internal object AppearanceSettings {
             .setTitle(R.string.appearance_title)
             .setItems(items) { _, choice ->
                 when (choice) {
-                    0 -> pickSingleChoice(
-                        activity,
-                        activity.getString(R.string.appearance_scene_title),
-                        SceneTheme.entries,
-                        stateProvider().scene,
-                        activity::label,
-                    ) { next ->
+                    0 -> WallpaperPreview.scenes(activity, state, R.string.appearance_scene_title, state.scene) { next ->
                         onUpdate(stateProvider().withoutShuffle().copy(scene = next, autoDayNight = false, wallpaperSource = WallpaperSource.SCENE))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
@@ -67,23 +61,11 @@ internal object AppearanceSettings {
                         onUpdate(s.withoutShuffle().copy(autoDayNight = !s.autoDayNight || s.wallpaperRotation == WallpaperRotation.RANDOM, wallpaperSource = WallpaperSource.SCENE))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
-                    2 -> pickSingleChoice(
-                        activity,
-                        activity.getString(R.string.appearance_day_scene_title),
-                        SceneTheme.entries,
-                        stateProvider().dayScene,
-                        activity::label,
-                    ) { next ->
+                    2 -> WallpaperPreview.scenes(activity, state, R.string.appearance_day_scene_title, state.dayScene) { next ->
                         onUpdate(stateProvider().copy(dayScene = next))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
-                    3 -> pickSingleChoice(
-                        activity,
-                        activity.getString(R.string.appearance_night_scene_title),
-                        SceneTheme.entries,
-                        stateProvider().nightScene,
-                        activity::label,
-                    ) { next ->
+                    3 -> WallpaperPreview.scenes(activity, state, R.string.appearance_night_scene_title, state.nightScene) { next ->
                         onUpdate(stateProvider().copy(nightScene = next))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
@@ -195,7 +177,9 @@ internal object AppearanceSettings {
         val s = stateProvider()
         val options = buildList<Pair<String, () -> Unit>> {
             add(activity.getString(R.string.appearance_wallpaper_use_scene, activity.label(s.scene)) to {
-                onUpdate(s.copy(wallpaperSource = WallpaperSource.SCENE))
+                WallpaperPreview.scenes(activity, s, R.string.appearance_scene_title, s.scene) { selected ->
+                    onUpdate(s.withoutShuffle().copy(scene = selected, autoDayNight = false, wallpaperSource = WallpaperSource.SCENE))
+                }
             })
             if (canOpenImagePicker(activity)) {
                 add(activity.getString(R.string.appearance_wallpaper_add_local) to onPickWallpaper)
@@ -206,7 +190,10 @@ internal object AppearanceSettings {
             }
             if (s.localWallpapers.isNotEmpty()) {
                 add(activity.getString(R.string.appearance_wallpaper_use_saved, s.localWallpapers.size) to {
-                    onUpdate(s.copy(wallpaperSource = WallpaperSource.LOCAL_IMAGE))
+                    WallpaperPreview.photos(activity, s) { index ->
+                        onUpdate(s.copy(wallpaperSource = WallpaperSource.LOCAL_IMAGE, activeWallpaperIndex = index,
+                            lastRotationMs = System.currentTimeMillis()))
+                    }
                 })
                 add(activity.getString(R.string.appearance_wallpaper_remove_saved) to {
                     onClearWallpapers()

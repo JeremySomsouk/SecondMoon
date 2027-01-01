@@ -114,6 +114,7 @@ class MainActivity : Activity() {
 
     private var layout = LayoutState()
     private var privacy = PrivacyState()
+    private var returningFromWallpaperPicker = false
     private var appearance = AppearanceState()
     private var sandwalkState = SandwalkState()
     private var startupPreference = StartupPreference()
@@ -513,7 +514,9 @@ class MainActivity : Activity() {
         super.onResume()
         if (exitedToRecovery) return
         active = true
-        val rotated = appearance.advanceRotationIfDue(System.currentTimeMillis(), isResumeEvent = true)
+        val rotated = if (returningFromWallpaperPicker) appearance
+            else appearance.advanceRotationIfDue(System.currentTimeMillis(), isResumeEvent = true)
+        returningFromWallpaperPicker = false
         if (rotated !== appearance) {
             applyAppearance(rotated, persist = true)
         } else {
@@ -635,20 +638,23 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == REQUEST_PICK_WALLPAPER) {
+            returningFromWallpaperPicker = true
             val uri: Uri = data?.data ?: return
             if (resultCode != RESULT_OK) return
-            bg.execute {
-                val savedPath = appearanceStore.importWallpaper(uri)
-                runOnUiThread {
-                    if (isDestroyed) return@runOnUiThread
-                    if (savedPath == null) {
-                        Toast.makeText(this, R.string.main_wallpaper_load_error, Toast.LENGTH_SHORT).show()
-                        return@runOnUiThread
+            WallpaperPreview.photos(this, appearance, uri) {
+                bg.execute {
+                    val savedPath = appearanceStore.importWallpaper(uri)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        if (savedPath == null) {
+                            Toast.makeText(this, R.string.main_wallpaper_load_error, Toast.LENGTH_SHORT).show()
+                            return@runOnUiThread
+                        }
+                        applyAppearance(
+                            appearance.addLocalWallpaper(savedPath, System.currentTimeMillis()),
+                            persist = true
+                        )
                     }
-                    applyAppearance(
-                        appearance.addLocalWallpaper(savedPath, System.currentTimeMillis()),
-                        persist = true
-                    )
                 }
             }
             return

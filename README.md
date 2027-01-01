@@ -42,7 +42,7 @@ Start with an app selected on Home. The top strip shows **Search**, **Recent**, 
 
 ## Personalize and recover
 
-- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Choose **Wallpaper rotation → Random on every opening** to shuffle the five scenes or your selected local image collection without immediate repeats. Turning rotation off restores your saved scene or day/night schedule. Turn off motion for instant focus changes and a still background.
+- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Use Up/Down in the preview list for themes and saved photos. OK applies the highlighted option, Back cancels. New images are previewed before import. Choose **Wallpaper rotation → Random on every opening** to shuffle the five scenes or your selected local image collection without immediate repeats. Turning rotation off restores your saved scene or day/night schedule. Turn off motion for instant focus changes and a still background.
 - **Privacy** protects individual apps, layout changes and settings with a PIN. Local backup and restore includes a preview of missing apps or images and excludes PIN credentials.
 - **OLED idle** fades the interface and restores focus on wake. Android still controls sleep and Ambient Mode.
 - **Default Home** and [recovery](docs/default-home-and-recovery.md) let you return to your original launcher. Switch back before uninstalling Second Moon.
