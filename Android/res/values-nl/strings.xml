@@ -165,6 +165,7 @@
     <string name="appearance_wallpaper_cleared">Lokale afbeeldingen verwijderd. Ingebouwde scène actief.</string>
     <string name="appearance_wallpaper_rotation">Achtergrondrotatie: %1$s</string>
     <string name="appearance_rotation_off">Uit</string>
+    <string name="appearance_rotation_random">Willekeurig bij elke opening</string>
     <string name="appearance_rotation_on_resume">Bij terugkeer</string>
     <string name="appearance_rotation_hourly">Elk uur</string>
     <string name="appearance_rotation_daily">Dagelijks</string>

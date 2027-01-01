@@ -42,7 +42,7 @@ Start with an app selected on Home. The top strip shows **Search**, **Recent**, 
 
 ## Personalize and recover
 
-- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Turn off motion for instant focus changes and a still background.
+- **Appearance** controls scenes, local wallpapers, rotation, day and night themes, dimming, glass opacity, the focus ring and labels. Choose **Wallpaper rotation → Random on every opening** to shuffle the five scenes or your selected local image collection without immediate repeats. Turning rotation off restores your saved scene or day/night schedule. Turn off motion for instant focus changes and a still background.
 - **Privacy** protects individual apps, layout changes and settings with a PIN. Local backup and restore includes a preview of missing apps or images and excludes PIN credentials.
 - **OLED idle** fades the interface and restores focus on wake. Android still controls sleep and Ambient Mode.
 - **Default Home** and [recovery](docs/default-home-and-recovery.md) let you return to your original launcher. Switch back before uninstalling Second Moon.
@@ -82,7 +82,7 @@ The application lives in [Android/src/app/secondmoon/tv](Android/src/app/secondm
 | `IdleModel.kt`, `IdleController.kt` | OLED idle fade state machine, render pausing, and safe wake without launching |
 | `AppUpdater.kt` | Background update checks, cached downloads, signature/digest verification, and Android installer handoff |
 
-To change the theme, start with the bundled panorama and `DesertScene.kt`. Keep app identity and launch targets independent of the selected artwork. To change discovery, work in `AppCatalog.kt` and preserve component identity when labels collide. Keep disk, network, and package queries off the input path.
+To change the five animated landscapes, start with `DesertScene.kt`. Keep app identity and launch targets independent of the selected artwork. To change discovery, work in `AppCatalog.kt` and preserve component identity when labels collide. Keep disk, network, and package queries off the input path.
 
 ### Automated tests and TV smoke test
 
@@ -142,6 +142,6 @@ For `v1.0.0`, complete physical hardware verification, test a release-key upgrad
 
 Include the TV model or emulator image, Android version, remote sequence, expected result, and observed behavior when reporting a problem. Keep screenshots free of account information.
 
-Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The desert panorama was AI-generated for this project. The motion is rendered on the device.
+Second Moon takes inspiration from [L2TvLauncher](https://github.com/LeanBitLab/L2TvLauncher) and [altvOS](https://github.com/glukhsergey/altvOS). The Android build and update flow adapt the author’s earlier OpenBunny project. The five landscapes and their motion are rendered on the device.
 
 [GNU General Public License v3.0](LICENSE)

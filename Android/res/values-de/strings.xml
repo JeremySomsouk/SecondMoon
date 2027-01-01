@@ -165,6 +165,7 @@
     <string name="appearance_wallpaper_cleared">Lokale Bilder entfernt. Integrierte Szene aktiv.</string>
     <string name="appearance_wallpaper_rotation">Bildwechsel: %1$s</string>
     <string name="appearance_rotation_off">Aus</string>
+    <string name="appearance_rotation_random">Zufällig bei jedem Öffnen</string>
     <string name="appearance_rotation_on_resume">Bei Rückkehr</string>
     <string name="appearance_rotation_hourly">Stündlich</string>
     <string name="appearance_rotation_daily">Täglich</string>

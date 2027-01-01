@@ -73,6 +73,7 @@ internal fun Context.label(intensity: FocusIntensity): String = when (intensity)
 
 internal fun Context.label(rotation: WallpaperRotation): String = when (rotation) {
     WallpaperRotation.OFF -> getString(R.string.appearance_rotation_off)
+    WallpaperRotation.RANDOM -> getString(R.string.appearance_rotation_random)
     WallpaperRotation.ON_RESUME -> getString(R.string.appearance_rotation_on_resume)
     WallpaperRotation.HOURLY -> getString(R.string.appearance_rotation_hourly)
     WallpaperRotation.DAILY -> getString(R.string.appearance_rotation_daily)

@@ -6,6 +6,10 @@ import android.content.Intent
 import android.widget.Toast
 
 internal object AppearanceSettings {
+    private fun AppearanceState.withoutShuffle() =
+        if (wallpaperRotation == WallpaperRotation.RANDOM) copy(wallpaperRotation = WallpaperRotation.OFF, shuffledScene = null)
+        else this
+
     fun show(
         activity: Activity,
         stateProvider: () -> AppearanceState,
@@ -20,7 +24,7 @@ internal object AppearanceSettings {
         } else {
             activity.label(state.scene)
         }
-        val autoValue = if (state.autoDayNight) {
+        val autoValue = if (state.autoDayNight && state.wallpaperRotation != WallpaperRotation.RANDOM) {
             activity.getString(
                 R.string.appearance_auto_day_night_value,
                 activity.label(state.dayScene),
@@ -55,12 +59,12 @@ internal object AppearanceSettings {
                         stateProvider().scene,
                         activity::label,
                     ) { next ->
-                        onUpdate(stateProvider().copy(scene = next, autoDayNight = false, wallpaperSource = WallpaperSource.SCENE))
+                        onUpdate(stateProvider().withoutShuffle().copy(scene = next, autoDayNight = false, wallpaperSource = WallpaperSource.SCENE))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
                     1 -> {
                         val s = stateProvider()
-                        onUpdate(s.copy(autoDayNight = !s.autoDayNight, wallpaperSource = WallpaperSource.SCENE))
+                        onUpdate(s.withoutShuffle().copy(autoDayNight = !s.autoDayNight || s.wallpaperRotation == WallpaperRotation.RANDOM, wallpaperSource = WallpaperSource.SCENE))
                         show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                     }
                     2 -> pickSingleChoice(
@@ -93,7 +97,10 @@ internal object AppearanceSettings {
                             current,
                             activity::label,
                         ) { next ->
-                            onUpdate(stateProvider().copy(wallpaperRotation = next))
+                            val updated = stateProvider().copy(wallpaperRotation = next, shuffledScene = null)
+                            onUpdate(if (next == WallpaperRotation.RANDOM) {
+                                updated.advanceRotationIfDue(System.currentTimeMillis(), isResumeEvent = true)
+                            } else updated)
                             show(activity, stateProvider, onUpdate, onPickWallpaper, onClearWallpapers)
                         }
                     }

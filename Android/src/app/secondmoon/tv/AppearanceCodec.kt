@@ -8,6 +8,7 @@ internal object AppearanceCodec {
         append('{')
         field("schemaVersion", state.schemaVersion); append(',')
         fieldString("scene", state.scene.id); append(',')
+        state.shuffledScene?.let { fieldString("shuffledScene", it.id); append(',') }
         field("autoDayNight", state.autoDayNight); append(',')
         fieldString("dayScene", state.dayScene.id); append(',')
         fieldString("nightScene", state.nightScene.id); append(',')
@@ -70,6 +71,7 @@ internal object AppearanceCodec {
         return AppearanceState(
             schemaVersion = schema,
             scene = scene,
+            shuffledScene = parseScene(root["shuffledScene"]),
             autoDayNight = autoDayNight,
             dayScene = dayScene,
             nightScene = nightScene,

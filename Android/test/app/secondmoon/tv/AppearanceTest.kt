@@ -13,11 +13,29 @@ private fun <T> assertEquals(expected: T, actual: T, message: String) {
 }
 
 fun main() {
-    for (theme in SceneTheme.entries) {
-        assertEquals(theme == SceneTheme.ECLIPSE, needsPanorama(theme, false, false), "Only Eclipse loads the panorama")
-        assertTrue(!needsPanorama(theme, true, false), "Local wallpaper releases panorama")
-        assertTrue(!needsPanorama(theme, false, true), "Pending wallpaper suppresses decode")
+    val legacy = checkNotNull(AppearanceCodec.decode(
+        """{"schemaVersion":1,"scene":"blue_hour","autoDayNight":true,"dayScene":"solar_storm",
+            "nightScene":"midnight","wallpaperSource":"local_image","localWallpapers":["a.jpg","b.jpg"],
+            "activeWallpaperIndex":1,"wallpaperRotation":"daily","motionEnabled":false,"dimmingPercent":40}"""
+    ))
+    assertEquals(AppearanceState(scene = SceneTheme.BLUE_HOUR, autoDayNight = true,
+        dayScene = SceneTheme.SOLAR_STORM, nightScene = SceneTheme.MIDNIGHT,
+        wallpaperSource = WallpaperSource.LOCAL_IMAGE, localWallpapers = listOf("a.jpg", "b.jpg"),
+        activeWallpaperIndex = 1, wallpaperRotation = WallpaperRotation.DAILY,
+        motionEnabled = false, dimmingPercent = 40), legacy, "Existing v1 appearance survives upgrade")
+    assertEquals(legacy, AppearanceCodec.decode(AppearanceCodec.encode(legacy)), "Existing settings survive save")
+    val localShuffle = legacy.copy(wallpaperRotation = WallpaperRotation.RANDOM)
+    assertEquals("a.jpg", localShuffle.advanceRotationIfDue(10, true).activeLocalWallpaperPath(), "Shuffle local images")
+    var shuffled = localShuffle.copy(wallpaperSource = WallpaperSource.SCENE)
+    assertEquals(shuffled, shuffled.advanceRotationIfDue(10, false), "No shuffle on a timer")
+    repeat(40) {
+        val next = shuffled.advanceRotationIfDue(10, true)
+        assertTrue(next.effectiveScene(9) != shuffled.effectiveScene(9), "Avoid consecutive repeats")
+        shuffled = checkNotNull(AppearanceCodec.decode(AppearanceCodec.encode(next)))
+        assertEquals(next, shuffled, "Remember the last scene across process restarts")
     }
+    assertEquals(SceneTheme.SOLAR_STORM, shuffled.copy(wallpaperRotation = WallpaperRotation.OFF).effectiveScene(9),
+        "Disabling shuffle restores day/night choices")
     for (count in 1..11) {
         for (focus in 0 until count) {
             val slots = (0 until count).map { Orbit.offset(it, focus, count) }

@@ -165,6 +165,7 @@
     <string name="appearance_wallpaper_cleared">Fondos locales eliminados. Se usa la escena integrada.</string>
     <string name="appearance_wallpaper_rotation">Rotación de fondo: %1$s</string>
     <string name="appearance_rotation_off">Desactivada</string>
+    <string name="appearance_rotation_random">Aleatorio en cada apertura</string>
     <string name="appearance_rotation_on_resume">Al volver</string>
     <string name="appearance_rotation_hourly">Cada hora</string>
     <string name="appearance_rotation_daily">A diario</string>

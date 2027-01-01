@@ -461,6 +461,33 @@ func runSmoke() error {
 		return err
 	}
 	fmt.Println("Focused removal and stock Home passed")
+
+	// Replace the signed APK in place. A fresh install would show onboarding
+	// and would not know which of the remaining fixtures launched most recently.
+	if _, err := adb("install", "-r", devAPKPath); err != nil {
+		return err
+	}
+	if _, err := adb("shell", "am", "start", "-W", "-n", launcherPkg+"/.MainActivity"); err != nil {
+		return err
+	}
+	if err := waitFor(foreground, launcherPkg); err != nil {
+		return err
+	}
+	if err := waitForUI("000 Test 0"); err != nil {
+		return err
+	}
+	for _, key := range []string{"DPAD_UP", "DPAD_LEFT", "DPAD_CENTER"} {
+		if err := press(key); err != nil {
+			return err
+		}
+	}
+	if err := waitForUI("New installs"); err != nil {
+		return err
+	}
+	if err := waitFor(focused, "000 Test 2"); err != nil {
+		return err
+	}
+	fmt.Println("In-place replacement preserved onboarding and recent apps")
 	return nil
 }
 

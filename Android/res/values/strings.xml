@@ -165,6 +165,7 @@
     <string name="appearance_wallpaper_cleared">Local wallpapers cleared. Using native scene.</string>
     <string name="appearance_wallpaper_rotation">Wallpaper rotation: %1$s</string>
     <string name="appearance_rotation_off">Off</string>
+    <string name="appearance_rotation_random">Random on every opening</string>
     <string name="appearance_rotation_on_resume">On return</string>
     <string name="appearance_rotation_hourly">Hourly</string>
     <string name="appearance_rotation_daily">Daily</string>

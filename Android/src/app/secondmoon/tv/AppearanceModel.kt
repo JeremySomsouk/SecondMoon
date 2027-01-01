@@ -78,6 +78,7 @@ enum class FocusIntensity(
 
 enum class WallpaperRotation(val id: String, val label: String, val intervalMs: Long) {
     OFF("off", "Off", 0L),
+    RANDOM("random", "Random on every opening", -1L),
     ON_RESUME("on_resume", "On return", -1L),
     HOURLY("hourly", "Hourly", 3_600_000L),
     DAILY("daily", "Daily", 86_400_000L)
@@ -105,6 +106,7 @@ data class AppearanceState(
     val focusIntensity: FocusIntensity = FocusIntensity.STANDARD,
     val showAppLabels: Boolean = true,
     val showHeaderControls: Boolean = true,
+    val shuffledScene: SceneTheme? = null,
     val motionEnabled: Boolean = true
 ) {
     companion object {
@@ -120,6 +122,9 @@ data class AppearanceState(
     }
 
     fun effectiveScene(hourOfDay: Int): SceneTheme {
+        if (wallpaperRotation == WallpaperRotation.RANDOM && wallpaperSource == WallpaperSource.SCENE) {
+            return shuffledScene ?: scene
+        }
         if (!autoDayNight) return scene
         val normalized = ((hourOfDay % 24) + 24) % 24
         return if (normalized in DAY_START_HOUR until NIGHT_START_HOUR) dayScene else nightScene
@@ -132,15 +137,24 @@ data class AppearanceState(
     }
 
     fun advanceRotationIfDue(nowMs: Long, isResumeEvent: Boolean): AppearanceState {
+        if (wallpaperRotation == WallpaperRotation.RANDOM && wallpaperSource == WallpaperSource.SCENE) {
+            if (!isResumeEvent) return this
+            val previous = shuffledScene ?: scene
+            val offset = kotlin.random.Random.nextInt(1, SceneTheme.entries.size)
+            return copy(shuffledScene = SceneTheme.entries[(previous.ordinal + offset) % SceneTheme.entries.size])
+        }
         if (wallpaperSource != WallpaperSource.LOCAL_IMAGE || localWallpapers.size <= 1) return this
         val shouldAdvance = when (wallpaperRotation) {
             WallpaperRotation.OFF -> false
-            WallpaperRotation.ON_RESUME -> isResumeEvent
+            WallpaperRotation.RANDOM, WallpaperRotation.ON_RESUME -> isResumeEvent
             WallpaperRotation.HOURLY, WallpaperRotation.DAILY ->
                 lastRotationMs == 0L || nowMs < lastRotationMs || (nowMs - lastRotationMs) >= wallpaperRotation.intervalMs
         }
         if (!shouldAdvance) return this
-        val nextIndex = (activeWallpaperIndex + 1) % localWallpapers.size
+        val offset = if (wallpaperRotation == WallpaperRotation.RANDOM) {
+            kotlin.random.Random.nextInt(1, localWallpapers.size)
+        } else 1
+        val nextIndex = (activeWallpaperIndex + offset) % localWallpapers.size
         return copy(activeWallpaperIndex = nextIndex, lastRotationMs = nowMs)
     }
 
@@ -209,6 +223,3 @@ internal object Orbit {
         else Math.floorMod(next, count)
     }
 }
-
-internal fun needsPanorama(theme: SceneTheme, local: Boolean, pending: Boolean): Boolean =
-    theme == SceneTheme.ECLIPSE && !local && !pending

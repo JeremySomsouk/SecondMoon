@@ -165,6 +165,7 @@
     <string name="appearance_wallpaper_cleared">Sfondi locali rimossi. In uso lo scenario integrato.</string>
     <string name="appearance_wallpaper_rotation">Rotazione sfondo: %1$s</string>
     <string name="appearance_rotation_off">Disattiva</string>
+    <string name="appearance_rotation_random">Casuale a ogni apertura</string>
     <string name="appearance_rotation_on_resume">Al ritorno</string>
     <string name="appearance_rotation_hourly">Ogni ora</string>
     <string name="appearance_rotation_daily">Ogni giorno</string>

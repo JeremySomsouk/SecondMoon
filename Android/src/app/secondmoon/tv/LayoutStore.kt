@@ -22,8 +22,8 @@ internal class LayoutStore(context: Context) {
         val scaled = BitmapDecoder.decodeSampledUri(
             appContext.contentResolver,
             sourceUri,
-            maxWidth = 320,
-            maxHeight = 180,
+            maxWidth = 512,
+            maxHeight = 288,
         ) ?: return null
         val pngBytes = try {
             ByteArrayOutputStream().use { out ->

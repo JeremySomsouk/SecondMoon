@@ -897,9 +897,6 @@ class MainActivity : Activity() {
         clockGroup.visibility = if (next.showHeaderControls) View.VISIBLE else View.INVISIBLE
 
         val wpPath = next.activeLocalWallpaperPath()
-        if (wpPath != null && wpPath != loadedWallpaperPath) {
-            scene.setLocalWallpaperMode(wallpaperView.drawable != null, pending = true)
-        }
         scene.setSceneTheme(next.effectiveScene(currentHour()))
         if (::idleController.isInitialized) {
             idleController.setMotionEnabled(next.motionEnabled)
